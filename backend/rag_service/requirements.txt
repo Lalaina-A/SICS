@@ -23,7 +23,7 @@ sentence-transformers==2.2.2
 docling==1.14.0
 pypdf==4.0.1
 python-pptx==0.6.21
-openpyxl==3.10.10
+openpyxl==3.1.5
 beautifulsoup4==4.12.2
 
 # LLM & RAG
