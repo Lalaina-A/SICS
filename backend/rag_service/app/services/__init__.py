@@ -1,0 +1,131 @@
+"""Embedding and vector search service"""
+
+import logging
+from typing import List, Optional
+from sentence_transformers import SentenceTransformer
+from qdrant_client import QdrantClient
+from qdrant_client.models import Distance, VectorParams, PointStruct
+import numpy as np
+import uuid
+
+logger = logging.getLogger(__name__)
+
+
+class EmbeddingService:
+    """Service for generating text embeddings"""
+
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
+        """Initialize embedding model"""
+        try:
+            self.model = SentenceTransformer(model_name)
+            self.model_name = model_name
+            self.embedding_dim = self.model.get_sentence_embedding_dimension()
+            logger.info(f"✅ Embedding model loaded: {model_name}")
+        except Exception as e:
+            logger.error(f"Failed to load embedding model: {e}")
+            raise
+
+    def embed(self, text: str) -> List[float]:
+        """Generate embedding for text"""
+        try:
+            embedding = self.model.encode(text, convert_to_tensor=False)
+            return embedding.tolist()
+        except Exception as e:
+            logger.error(f"Failed to generate embedding: {e}")
+            raise
+
+    def embed_batch(self, texts: List[str]) -> List[List[float]]:
+        """Generate embeddings for multiple texts"""
+        try:
+            embeddings = self.model.encode(texts, convert_to_tensor=False)
+            return embeddings.tolist()
+        except Exception as e:
+            logger.error(f"Failed to generate batch embeddings: {e}")
+            raise
+
+
+class VectorSearchService:
+    """Service for vector search using Qdrant"""
+
+    def __init__(self, qdrant_url: str, api_key: str, embedding_dim: int = 384):
+        """Initialize Qdrant client"""
+        try:
+            self.client = QdrantClient(url=qdrant_url, api_key=api_key)
+            self.embedding_dim = embedding_dim
+            logger.info(f"✅ Connected to Qdrant at {qdrant_url}")
+        except Exception as e:
+            logger.error(f"Failed to connect to Qdrant: {e}")
+            raise
+
+    def ensure_collection(self, collection_name: str = "documents"):
+        """Ensure collection exists, create if not"""
+        try:
+            collections = self.client.get_collections()
+            if collection_name in [c.name for c in collections.collections]:
+                logger.info(f"✓ Collection '{collection_name}' exists")
+                return
+            
+            self.client.create_collection(
+                collection_name=collection_name,
+                vectors_config=VectorParams(
+                    size=self.embedding_dim,
+                    distance=Distance.COSINE
+                )
+            )
+            logger.info(f"✅ Created collection '{collection_name}'")
+        except Exception as e:
+            logger.error(f"Failed to create collection: {e}")
+            raise
+
+    def index_chunk(
+        self,
+        chunk_id: str,
+        embedding: List[float],
+        metadata: dict,
+        collection_name: str = "documents"
+    ):
+        """Index a single chunk"""
+        try:
+            point = PointStruct(
+                id=int(uuid.uuid4().int % (2**63)),  # Convert to int
+                vector=embedding,
+                payload=metadata
+            )
+            self.client.upsert(
+                collection_name=collection_name,
+                points=[point]
+            )
+            logger.debug(f"✓ Indexed chunk: {chunk_id}")
+        except Exception as e:
+            logger.error(f"Failed to index chunk {chunk_id}: {e}")
+            raise
+
+    def search(
+        self,
+        query_embedding: List[float],
+        limit: int = 10,
+        collection_name: str = "documents",
+        min_score: float = 0.0
+    ) -> List[dict]:
+        """Search for similar vectors"""
+        try:
+            results = self.client.search(
+                collection_name=collection_name,
+                query_vector=query_embedding,
+                limit=limit,
+                score_threshold=min_score
+            )
+            
+            return [
+                {
+                    "chunk_id": r.payload.get("chunk_id"),
+                    "document_id": r.payload.get("document_id"),
+                    "content": r.payload.get("content"),
+                    "score": r.score,
+                    "chunk_index": r.payload.get("chunk_index"),
+                }
+                for r in results
+            ]
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            raise
