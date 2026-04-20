@@ -1,8 +1,8 @@
 -- CreateEnum
-CREATE TYPE "Role" AS ENUM ('ADMIN', 'PLAYER');
+CREATE TYPE "Role" AS ENUM ('ADMIN', 'MANAGER', 'USER');
 
 -- CreateEnum
-CREATE TYPE "Status" AS ENUM ('OFFLINE', 'ONLINE', 'IN_GAME');
+CREATE TYPE "Status" AS ENUM ('OFFLINE', 'ONLINE', 'AWAY');
 
 -- CreateTable
 CREATE TABLE "users" (

@@ -16,7 +16,7 @@ enum Role {
 enum Status {
   OFFLINE
   ONLINE
-  IN_GAME
+  AWAY
 }
 
 // User model - Core user authentication and profile

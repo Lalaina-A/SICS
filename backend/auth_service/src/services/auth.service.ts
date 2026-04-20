@@ -278,8 +278,8 @@ class AuthService {
     }
 
     const secret = speakeasy.generateSecret({
-      name: `GameApp (${user.email})`,
-      issuer: 'GameApp',
+      name: `SICS (${user.email})`,
+      issuer: 'SICS',
       length: 32,
     });
 

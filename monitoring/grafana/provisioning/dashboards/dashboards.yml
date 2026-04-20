@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: Transcendence
+  - name: SICS
     orgId: 1
-    folder: Transcendence
+    folder: SICS
     type: file
     disableDeletion: false
     updateIntervalSeconds: 10

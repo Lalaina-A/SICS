@@ -198,7 +198,7 @@ export class ChatService {
     userId: string,
     channelId: string,
     content: string,
-    type: string = 'TEXT',
+    type: 'TEXT' | 'CITATION' | 'GAP_NOTIFICATION' | 'SYSTEM' = 'TEXT',
     citation_data?: any,
   ) {
     if (!userId) throw new ForbiddenException('Not authenticated');

@@ -1,8 +1,8 @@
 {
-    "uid": "transcendence-overview",
-    "title": "Transcendence Overview",
+    "uid": "sics-overview",
+    "title": "SICS Overview",
     "tags": [
-        "transcendence",
+        "sics",
         "docker",
         "observability"
     ],
