@@ -9,6 +9,9 @@ import structlog
 
 from app.config import get_settings
 from app.database import engine, Base
+from app.routers import search
+from app.routers import rag
+from app.routers import documents
 
 # Configure structlog
 structlog.configure(
@@ -53,7 +56,9 @@ app = FastAPI(
     title="SICS RAG Service",
     description="Retrieval-Augmented Generation service with hybrid search",
     version="0.1.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs",
+    openapi_url="/openapi.json"
 )
 
 # CORS Middleware
@@ -66,7 +71,7 @@ app.add_middleware(
 )
 
 
-# Routes
+# Routes - Health & Info
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
@@ -84,10 +89,10 @@ async def root():
     }
 
 
-@app.get("/docs")
-async def docs():
-    """API documentation redirect"""
-    return {"message": "Visit /docs for interactive API documentation"}
+# Include routers
+app.include_router(search.router, prefix="/api/rag")
+app.include_router(rag.router, prefix="/api/rag")
+app.include_router(documents.router, prefix="/api/rag")
 
 
 # Global error handler
