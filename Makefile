@@ -7,12 +7,17 @@ PROJECT_NAME ?= sics
 DC := $(COMPOSE) -f $(COMPOSE_FILE) -p $(PROJECT_NAME)
 
 .PHONY: help run up stop down restart build rebuild logs logs-auth logs-rag logs-admin logs-social \
-        ps pull clean migrate test ingest health
+        ps pull clean migrate test ingest health quick-test quick-start wait-ready status
 
 help:
 	@echo "╔════════════════════════════════════════════════════════════╗"
 	@echo "║  SICS - Secure Intelligence Collective System Makefile  ║"
 	@echo "╚════════════════════════════════════════════════════════════╝"
+	@echo ""
+	@echo "QUICK START:"
+	@echo "  make quick-start  - Build and start all services + run health check"
+	@echo "  make quick-test   - Run basic integration tests"
+	@echo "  make wait-ready   - Wait for all services to be healthy"
 	@echo ""
 	@echo "CORE COMMANDS:"
 	@echo "  make run          - Build and start all services (detached)"
@@ -35,6 +40,7 @@ help:
 	@echo "TESTING & STATUS:"
 	@echo "  make test         - Run all test suites"
 	@echo "  make health       - Check service health status"
+	@echo "  make status       - Show running services status"
 	@echo "  make ps           - Show running services"
 	@echo ""
 	@echo "BUILD & CLEANUP:"
@@ -148,3 +154,67 @@ ingest:
 		-H "Authorization: Bearer $(JWT_TOKEN)" \
 		-F "file=@$(FILE)" \
 		-F "clearance_level=$$CLEARANCE_LEVEL"
+
+# QUICK START COMMANDS ================================
+
+quick-start: run wait-ready health
+	@echo ""
+	@echo "✅ SICS Stack is ready!"
+	@echo ""
+	@echo "🌐 Access Points:"
+	@echo "   Frontend:           http://localhost:8080"
+	@echo "   RAG Service Docs:   http://localhost:8001/docs"
+	@echo "   Admin Service Docs: http://localhost:8002/docs"
+	@echo "   Qdrant Dashboard:   http://localhost:6334"
+	@echo "   Grafana:            http://localhost:3000 (admin/admin)"
+	@echo ""
+	@echo "📋 Next Steps:"
+	@echo "   1. Open http://localhost:8080 in your browser"
+	@echo "   2. Create a test account"
+	@echo "   3. Upload a document in the Documents section"
+	@echo "   4. Ask a question in RAG Chat"
+	@echo "   5. Check Admin dashboard for audit logs"
+	@echo ""
+
+wait-ready:
+	@echo "⏳ Waiting for all services to be healthy..."
+	@for i in {1..60}; do \
+		STATUS=$$($(DC) ps --filter "status=running" -q | wc -l); \
+		if [ "$$STATUS" -ge 10 ]; then \
+			HEALTHY=$$($(DC) ps --filter "health=healthy" -q | wc -l); \
+			if [ "$$HEALTHY" -ge 5 ]; then \
+				echo "✅ All services healthy!"; \
+				break; \
+			fi; \
+		fi; \
+		echo -n "."; \
+		sleep 1; \
+	done
+	@sleep 5
+
+status:
+	@echo "📊 Service Status:"
+	@$(DC) ps --format "table {{.Names}}\t{{.Status}}"
+
+quick-test:
+	@echo "🧪 Running quick integration tests..."
+	@echo ""
+	@echo "1️⃣  Testing Auth Service..."
+	@curl -s http://localhost:3001/health | jq . || echo "❌ Auth service failed"
+	@echo ""
+	@echo "2️⃣  Testing RAG Service..."
+	@curl -s http://localhost:8001/health | jq . || echo "❌ RAG service failed"
+	@echo ""
+	@echo "3️⃣  Testing Admin Service..."
+	@curl -s http://localhost:8002/health | jq . || echo "❌ Admin service failed"
+	@echo ""
+	@echo "4️⃣  Testing Social Service..."
+	@curl -s http://localhost:3002/health | jq . || echo "❌ Social service failed"
+	@echo ""
+	@echo "5️⃣  Testing Qdrant Vector DB..."
+	@curl -s http://localhost:6333/health | jq . || echo "❌ Qdrant failed"
+	@echo ""
+	@echo "6️⃣  Testing Nginx Gateway..."
+	@curl -s http://localhost:8080/health 2>/dev/null && echo "✅ Nginx OK" || echo "❌ Nginx failed"
+	@echo ""
+	@echo "✅ Quick tests complete!"
