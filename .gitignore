@@ -1,0 +1,86 @@
+# Dependencies & Node modules
+node_modules/
+*/node_modules/
+/node_modules
+/secrets
+
+# Build output
+/dist
+/build
+/tmp
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Environment variables - CRITICAL: Never commit .env files
+.env
+.env.local
+.env.*.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+
+# Temp & cache directories
+.temp
+.tmp
+.cache
+
+# IDE & Editor
+.idea
+.vscode
+*.swp
+*.swo
+*~
+.DS_Store
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+develop-eggs/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Prisma
+prisma/dev.db
+prisma/dev.db-journal
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+postgres_data/
+
+# Docker
+docker-compose.override.yml
+.docker/
+
+# SSL Certificates (development only)
+nginx/certs/
+*.pem
+*.key
+*.crt
+*.cer
+
+# Monitoring/Observability data
+prom_data/
+loki_data/

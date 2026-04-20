@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  USER
+}
+
+enum Status {
+  OFFLINE
+  ONLINE
+  IN_GAME
+}
+
+// User model - Core user authentication and profile
+model User {
+  id                    String         @id @default(uuid())
+  username              String         @unique
+  email                 String         @unique
+  password_hash         String
+  role                  Role           @default(USER)
+  clearance_level       Int            @default(1)  // 1-4: security clearance for document access
+  is_active             Boolean        @default(true)
+  status                Status         @default(OFFLINE)
+  avatar_url            String?
+  
+  // Email verification
+  email_verified        Boolean        @default(false)
+  
+  // 2FA Setup
+  is_2fa_enabled        Boolean        @default(false)
+  totp_secret           String?        // TOTP secret for 2FA
+  backup_codes_hash     String?        // Hashed backup codes
+  
+  // Timestamps
+  created_at            DateTime       @default(now())
+  updated_at            DateTime       @updatedAt
+  
+  // Relations
+  oauth_accounts        OAuthAccount[]
+  refresh_tokens        RefreshToken[]
+  email_verifications   EmailVerification[]
+  login_attempts        LoginAttempt[]
+  audit_logs            AuditLog[]
+
+  @@map("users")
+  @@index([email])
+  @@index([username])
+  @@index([role])
+  @@index([clearance_level])
+}
+
+// OAuth account linking - Connect external OAuth providers
+model OAuthAccount {
+  id                String  @id @default(uuid())
+  user_id           String
+  provider          String  // e.g., "GOOGLE", "GITHUB"
+  provider_user_id  String  // The ID from the external provider
+  created_at        DateTime @default(now())
+  
+  // Relations
+  user              User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider, provider_user_id])
+  @@map("oauth_accounts")
+}
+
+// Refresh token storage - Secure token rotation and revocation
+model RefreshToken {
+  id           String   @id @default(uuid())
+  user_id      String
+  token_hash   String   @unique // Hash of the actual token
+  is_revoked   Boolean  @default(false)
+  expires_at   DateTime
+  created_at   DateTime @default(now())
+  
+  // Relations
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("refresh_tokens")
+}
+
+// Email verification tokens - One-time tokens for email confirmation
+model EmailVerification {
+  id         String   @id @default(uuid())
+  user_id    String
+  token      String   @unique // One-time verification token
+  expires_at DateTime
+  verified   Boolean  @default(false)
+  created_at DateTime @default(now())
+  
+  // Relations
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("email_verifications")
+}
+
+// Login attempts - Track failed login attempts for security
+model LoginAttempt {
+  id        String   @id @default(uuid())
+  user_id   String
+  success   Boolean
+  ip_addr   String?
+  user_agent String?
+  timestamp DateTime @default(now())
+  
+  // Relations
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([timestamp])
+  @@map("login_attempts")
+}
+
+// Audit logs - Track important security and user events
+model AuditLog {
+  id        String   @id @default(uuid())
+  user_id   String?
+  action    String   // "LOGIN", "REGISTER", "2FA_ENABLE", "LOGOUT", etc
+  ip_addr   String?
+  status    String   // "SUCCESS" | "FAILED"
+  reason    String?
+  timestamp DateTime @default(now())
+  
+  // Relations
+  user      User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([action])
+  @@index([timestamp])
+  @@map("audit_logs")
+}

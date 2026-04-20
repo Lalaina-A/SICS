@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Friendship system - request, accept, reject, block relationships
+model Friendship {
+  id         String           @id @default(uuid())
+  senderId   String           @map("sender_id")
+  receiverId String           @map("receiver_id")
+  status     FriendshipStatus @default(PENDING)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  
+  @@unique([senderId, receiverId])
+}
+
+// Group channels - clearance-gated rooms for team collaboration
+model Channel {
+  id                 String            @id @default(uuid())
+  name               String
+  description        String?
+  is_private         Boolean           @default(false)
+  clearance_required Int               @default(1)  // 1-4: clearance level required to join
+  created_by_user_id String            @map("created_by_user_id")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  
+  members     ChannelMember[]
+  messages    Message[]
+  gap_notifications GapNotification[]
+  
+  @@index([clearance_required])
+}
+
+// Channel membership - track users in channels
+model ChannelMember {
+  channelId String    @map("channel_id")
+  userId    String    @map("user_id")
+  joinedAt  DateTime  @default(now()) @map("joined_at")
+  
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  
+  @@id([channelId, userId])
+}
+
+// Direct messages - one-to-one conversations
+model Conversation {
+  id           String             @id @default(uuid())
+  participants UserConversation[]
+  messages     Message[]
+  createdAt    DateTime           @default(now()) @map("created_at")
+}
+
+// Conversation participants
+model UserConversation {
+  userId         String       @map("user_id")
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@id([userId, conversationId])
+}
+
+// Messages - can be in channels or direct conversations
+model Message {
+  id               String        @id @default(uuid())
+  conversationId   String?       @map("conversation_id")  // NULL for channel messages
+  channelId        String?       @map("channel_id")       // NULL for direct messages
+  senderId         String        @map("sender_id")
+  type             MessageType   @default(TEXT)
+  content          String
+  citation_data    Json?         // For CITATION messages: { query, answer, confidence, sources }
+  sent_at          DateTime      @default(now()) @map("sent_at")
+  
+  channel Channel? @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  direct_conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@index([senderId])
+  @@index([channelId])
+  @@index([conversationId])
+}
+
+// Gap notifications - link knowledge gaps to channel discussions
+model GapNotification {
+  id        String   @id @default(uuid())
+  channelId String   @map("channel_id")
+  gap_id    String   // UUID reference to admin-service gap, no DB FK
+  theme     String
+  sent_at   DateTime @default(now()) @map("sent_at")
+  
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  
+  @@index([channelId])
+}
+
+// Enums
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+  REJECTED
+}
+
+enum MessageType {
+  TEXT
+  CITATION
+  GAP_NOTIFICATION
+  SYSTEM
+}

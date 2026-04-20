@@ -1,0 +1,913 @@
+import { Request, Response } from 'express';
+import authService from '../services/auth.service';
+import prisma, { Role } from '../prisma';
+import { ApiResponse, AuthResponse, UserDTO } from '../types';
+
+function normalizeAvatarUrl(avatarUrl: string | null | undefined): string | null | undefined
+{
+  if (!avatarUrl)
+    return avatarUrl;
+
+  const normalized = avatarUrl.trim();
+  if (!normalized)
+    return null;
+
+  if (normalized.startsWith('/avatars/'))
+    return normalized;
+
+  const absoluteAvatarPathMatch = normalized.match(/^https?:\/\/[^/]+(\/avatars\/[A-Za-z0-9._-]+)(?:\?.*)?$/i);
+  if (absoluteAvatarPathMatch?.[1])
+    return absoluteAvatarPathMatch[1];
+
+  return normalized;
+}
+
+function normalizeUserDto(user: UserDTO): UserDTO
+{
+  return {
+    ...user,
+    avatar_url: normalizeAvatarUrl(user.avatar_url),
+  };
+}
+
+class AuthController {
+
+  async register(req: Request, res: Response<ApiResponse<AuthResponse>>): Promise<void>
+  {
+    try {
+      const { username, email, password } = req.body;
+      const result = await authService.register({ username, email, password });
+
+      // Set refresh token in HTTP-only cookie
+      if (result.refreshToken)
+      {
+        res.cookie('refreshToken', result.refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        data: {
+          user: result.user,
+          token: result.token,
+        },
+        message: 'User registered successfully. Please verify your email.',
+      });
+    }
+    catch (error: any)
+    {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Registration failed',
+      });
+    }
+  }
+
+  async verifyEmail(req: Request, res: Response<ApiResponse>): Promise<void>
+  {
+    try {
+      const { token } = req.body;
+
+      if (!token)
+      {
+        res.status(400).json({
+          success: false,
+          message: 'Verification token is required',
+        });
+        return;
+      }
+
+      const result = await authService.verifyEmail(token);
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    }
+    catch (error: any)
+    {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Email verification failed',
+      });
+    }
+  }
+
+  async login(req: Request, res: Response<ApiResponse<AuthResponse>>): Promise<void>
+  {
+    try {
+      const { email, password } = req.body;
+      const result = await authService.authenticate(email, password);
+
+      // If 2FA is required, return only 2FA token
+      if (result.requires2FA)
+      {
+        res.status(200).json({
+          success: true,
+          data: {
+            user: result.user,
+            token: result.token,
+            requires2FA: true,
+          },
+          message: 'Please verify 2FA code',
+        });
+
+        return;
+      }
+
+      // Set refresh token in HTTP-only cookie
+      if (result.refreshToken) {
+        res.cookie('refreshToken', result.refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          user: result.user,
+          token: result.token,
+        },
+        message: 'Login successful',
+      });
+    }
+    catch (error: any)
+    {
+      let statusCode = 401;
+
+      if (
+        error.message?.includes('Invalid email, username, or password') ||
+        error.message?.includes('Please verify your email before logging in')
+      )
+      {
+        statusCode = 422;
+      }
+      
+      res.status(statusCode).json({
+        success: false,
+        message: error.message || 'Login failed',
+      });
+    }
+  }
+
+  async verify2FA(req: Request, res: Response<ApiResponse<AuthResponse>>): Promise<void>
+  {
+    try {
+      const { code } = req.body;
+      const user = req.user as UserDTO | undefined;
+
+      if (!user)
+      {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+
+        return;
+      }
+
+      if (!code)
+      {
+        res.status(400).json({
+          success: false,
+          message: '2FA code is required',
+        });
+
+        return;
+      }
+
+      const result = await authService.verify2FA(user.id, code);
+
+      // Set refresh token in HTTP-only cookie
+      if (result.refreshToken)
+      {
+        res.cookie('refreshToken', result.refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          user: result.user,
+          token: result.token,
+        },
+        message: '2FA verification successful',
+      });
+    }
+    catch (error: any)
+    {
+      res.status(401).json({
+        success: false,
+        message: error.message || '2FA verification failed',
+      });
+    }
+  }
+
+// Setup 2FA - Generate secret and QR code
+
+  async setup2FA(req: Request, res: Response<ApiResponse>): Promise<void>
+  {
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user)
+      {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const result = await authService.setup2FA(user.id);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          secret: result.secret,
+          qrCode: result.qrCode,
+          backupCodes: result.backupCodes,
+        },
+        message: 'Scan QR code with authenticator app',
+      });
+    }
+    catch (error: any)
+    {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to setup 2FA',
+      });
+    }
+  }
+
+  // Confirm 2FA setup with TOTP code
+
+  async confirm2FA(req: Request, res: Response<ApiResponse>): Promise<void>
+  {
+    try {
+      const { code, secret } = req.body;
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      if (!code || !secret) {
+        res.status(400).json({
+          success: false,
+          message: 'Code and secret are required',
+        });
+        return;
+      }
+
+      const result = await authService.confirm2FA(user.id, code, secret);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          backupCodes: result.backupCodes,
+        },
+        message: result.message,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to confirm 2FA',
+      });
+    }
+  }
+
+  async disable2FA(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const { password } = req.body;
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const result = await authService.disable2FA(user.id, password);
+
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to disable 2FA',
+      });
+    }
+  }
+
+  async refreshToken(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      // Get refresh token from cookie
+      const refreshToken = req.cookies.refreshToken;
+
+      if (!refreshToken) {
+        res.status(401).json({
+          success: false,
+          message: 'Refresh token required',
+        });
+        return;
+      }
+
+      const result = await authService.refreshAccessToken(refreshToken);
+
+      // Set new refresh token in cookie
+      res.cookie('refreshToken', result.refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
+      // Fetch fresh user data for response
+      const user = await prisma.user.findUnique({
+        where: { id: result.userId },
+        select: { id: true, username: true, email: true, avatar_url: true, role: true, clearance_level: true },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          token: result.token,
+          user: user ? normalizeUserDto(user as UserDTO) : null,
+        },
+        message: 'Token refreshed successfully',
+      });
+    } catch (error: any) {
+      res.status(401).json({
+        success: false,
+        message: error.message || 'Token refresh failed',
+      });
+    }
+  }
+
+  async googleCallback(req: Request, res: Response): Promise<void> {
+    const frontendUrl = process.env.FRONTEND_URL || 'https://localhost:8443';
+    
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        const errorUrl = new URL(`${frontendUrl}/login`);
+        errorUrl.searchParams.set('error', 'User not authenticated');
+        res.redirect(errorUrl.toString());
+        return;
+      }
+
+      const result = await authService.loginOAuthUser(user.id);
+
+      if (result.refreshToken) {
+        res.cookie('refreshToken', result.refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'strict',
+          maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+      }
+
+      if (result.requires2FA) {
+        const redirectUrl = new URL(`${frontendUrl}/auth/success`);
+        redirectUrl.searchParams.set('token', result.token);
+        redirectUrl.searchParams.set('requires2fa', '1');
+        res.redirect(redirectUrl.toString());
+        return;
+      }
+
+      // Redirect with access token only (refresh token is in cookie)
+      const redirectUrl = new URL(`${frontendUrl}/auth/success`);
+      redirectUrl.searchParams.set('token', result.token);
+      res.redirect(redirectUrl.toString());
+    } 
+    catch (error: any) 
+    {
+      const errorUrl = new URL(`${frontendUrl}/login`);
+      errorUrl.searchParams.set('error', error.message || 'Authentication failed');
+      res.redirect(errorUrl.toString());
+    }
+  }
+
+  async logout(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      await authService.logout(user.id);
+
+      res.clearCookie('refreshToken', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Logout successful',
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Logout failed',
+      });
+    }
+  }
+
+  async getUsersList(req: Request, res: Response<ApiResponse<UserDTO[]>>): Promise<void> {
+    try {
+      const rawLimit = Number(req.query.limit || 12);
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 12;
+
+      const users = await prisma.user.findMany({
+        take: limit,
+        orderBy: { created_at: 'desc' },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatar_url: true,
+          role: true,
+          clearance_level: true,
+          status: true,
+          created_at: true,
+          is_2fa_enabled: true,
+        },
+      });
+
+      res.json({
+        success: true,
+        data: (users as UserDTO[]).map(normalizeUserDto),
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to fetch users list',
+      });
+    }
+  }
+
+  // Get users by IDs (for chat service enrichment bulk)
+
+  async getUsersBulk(req: Request, res: Response<ApiResponse<UserDTO[]>>): Promise<void> {
+    try {
+      const idsParam = req.query.ids as string;
+      if (!idsParam) {
+        res.json({
+          success: true,
+          data: [],
+        });
+        return;
+      }
+
+      const ids = idsParam.split(',');
+      const users = await prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatar_url: true,
+          role: true,
+          clearance_level: true,
+          status: true,
+          created_at: true,
+          is_2fa_enabled: true,
+        },
+      });
+
+      res.json({
+        success: true,
+        data: (users as UserDTO[]).map(normalizeUserDto),
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to fetch users bulk',
+      });
+    }
+  }
+
+  // Get user by ID (for chat service enrichment)
+
+  async getUser(req: Request, res: Response<ApiResponse<UserDTO>>): Promise<void> {
+    try {
+      const { userId } = req.params;
+
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatar_url: true,
+          role: true,
+          clearance_level: true,
+          status: true,
+          created_at: true,
+          is_2fa_enabled: true,
+        },
+      });
+
+      if (!user) {
+        res.status(404).json({
+          success: false,
+          message: 'User not found',
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        data: normalizeUserDto(user as UserDTO),
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to fetch user',
+      });
+    }
+  }
+
+  async searchUsers(req: Request, res: Response<ApiResponse<UserDTO[]>>): Promise<void> {
+    try {
+      const query = String(req.query.query || '').trim();
+
+      if (!query) {
+        res.status(400).json({
+          success: false,
+          message: 'Search query is required',
+        });
+        return;
+      }
+
+      const users = await authService.searchUsers(query);
+
+      res.json({
+        success: true,
+        data: users,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to search users',
+      });
+    }
+  }
+
+  async getRoleChangeNotifications(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const rawLimit = Number(req.query.limit || 10);
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 30) : 10;
+
+      const logs = await prisma.auditLog.findMany({
+        where: {
+          user_id: user.id,
+          action: 'ROLE_CHANGED_BY_ADMIN',
+          status: 'SUCCESS',
+        },
+        orderBy: { timestamp: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          action: true,
+          reason: true,
+          timestamp: true,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: logs,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to fetch role notifications',
+      });
+    }
+  }
+
+  async requestPasswordReset(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        res.status(400).json({
+          success: false,
+          message: 'Email is required',
+        });
+        return;
+      }
+
+      await authService.requestPasswordReset(email);
+
+      // Always return success to prevent user enumeration
+      res.status(200).json({
+        success: true,
+        message: 'If that email exists, a password reset link will be sent',
+      });
+    } catch (error: any) {
+      res.status(200).json({
+        success: true,
+        message: 'If that email exists, a password reset link will be sent',
+      });
+    }
+  }
+
+  async resetPassword(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const { token, newPassword } = req.body;
+
+      if (!token || !newPassword) {
+        res.status(400).json({
+          success: false,
+          message: 'Token and new password are required',
+        });
+        return;
+      }
+
+      if (newPassword.length < 8) {
+        res.status(400).json({
+          success: false,
+          message: 'Password must be at least 8 characters long',
+        });
+        return;
+      }
+
+      const result = await authService.resetPassword(token, newPassword);
+
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Password reset failed',
+      });
+    }
+  }
+
+  async updateProfile(req: Request, res: Response<ApiResponse<UserDTO>>): Promise<void> {
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const { username, email, avatar_url } = req.body;
+      const updatedUser = await authService.updateProfile(user.id, { username, email, avatar_url });
+
+      res.status(200).json({
+        success: true,
+        data: updatedUser,
+        message: 'Profile updated successfully',
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to update profile',
+      });
+    }
+  }
+
+  async uploadAvatar(req: Request, res: Response<ApiResponse<{ avatarUrl: string }>>): Promise<void> {
+    try {
+      const user = req.user as UserDTO | undefined;
+
+      if (!user) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      if (!req.file) {
+        res.status(400).json({
+          success: false,
+          message: 'Avatar file is required',
+        });
+        return;
+      }
+
+      const avatarUrl = `/avatars/${req.file.filename}`;
+      await authService.updateAvatar(user.id, avatarUrl);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          avatarUrl,
+        },
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to upload avatar',
+      });
+    }
+  }
+
+  async updateUserRole(req: Request, res: Response<ApiResponse<UserDTO>>): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const { userId } = req.params;
+      const rawRole = String(req.body?.role || '').toUpperCase();
+      const validRoles = [Role.ADMIN, Role.MANAGER, Role.USER];
+
+      if (!validRoles.includes(rawRole as Role)) {
+        res.status(400).json({
+          success: false,
+          message: 'Role must be ADMIN, MANAGER, or USER',
+        });
+        return;
+      }
+
+      if (admin.id === userId && rawRole !== Role.ADMIN) {
+        res.status(400).json({
+          success: false,
+          message: 'You cannot revoke your own admin role',
+        });
+        return;
+      }
+
+      const target = await prisma.user.findUnique({ where: { id: userId } });
+      if (!target) {
+        res.status(404).json({
+          success: false,
+          message: 'User not found',
+        });
+        return;
+      }
+
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { 
+          role: rawRole as Role,
+          // Update clearance_level based on new role
+          clearance_level: this.determineClearanceLevelForRole(rawRole as Role)
+        },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatar_url: true,
+          role: true,
+          clearance_level: true,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: 'ADMIN_ROLE_UPDATE',
+          status: 'SUCCESS',
+          reason: `Set role ${rawRole} for user ${target.email}`,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: target.id,
+          action: 'ROLE_CHANGED_BY_ADMIN',
+          status: 'SUCCESS',
+          reason: `Your role was changed to ${rawRole} by admin ${admin.username}`,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: normalizeUserDto(updated as UserDTO),
+        message: `Updated role for ${updated.username} to ${rawRole}`,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to update user role',
+      });
+    }
+  }
+
+  async deleteUser(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const { userId } = req.params;
+      if (admin.id === userId) {
+        res.status(400).json({
+          success: false,
+          message: 'You cannot delete your own account from admin actions',
+        });
+        return;
+      }
+
+      const target = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, username: true, clearance_level: true },
+      });
+
+      if (!target) {
+        res.status(404).json({
+          success: false,
+          message: 'User not found',
+        });
+        return;
+      }
+
+      await prisma.user.delete({ where: { id: userId } });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: 'ADMIN_USER_DELETE',
+          status: 'SUCCESS',
+          reason: `Deleted user ${target.email}`,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: `Deleted user ${target.username}`,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to delete user',
+      });
+    }
+  }
+
+  private determineClearanceLevelForRole(role: Role): number {
+    switch (role) {
+      case Role.ADMIN:
+        return 4;  // Full access
+      case Role.MANAGER:
+        return 3;  // High access
+      case Role.USER:
+        return 1;  // Basic access
+      default:
+        return 1;
+    }
+  }
+}
+
+export default new AuthController();

@@ -1,0 +1,115 @@
+{
+    "uid": "transcendence-overview",
+    "title": "Transcendence Overview",
+    "tags": [
+        "transcendence",
+        "docker",
+        "observability"
+    ],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 100,
+    "refresh": "30s",
+    "time": {
+        "from": "now-6h",
+        "to": "now"
+    },
+    "editable": false,
+    "panels": [
+        {
+            "type": "timeseries",
+            "title": "Container CPU Usage",
+            "datasource": "Prometheus",
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none"
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum(rate(container_cpu_usage_seconds_total{id=~\".*docker-.*\\\\.scope\"}[5m])) by (id)",
+                    "legendFormat": "{{id}}"
+                }
+            ]
+        },
+        {
+            "type": "timeseries",
+            "title": "Container Memory Usage",
+            "datasource": "Prometheus",
+            "gridPos": {
+                "x": 12,
+                "y": 0,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "bytes"
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum(container_memory_working_set_bytes{id=~\".*docker-.*\\\\.scope\"}) by (id)",
+                    "legendFormat": "{{id}}"
+                }
+            ]
+        },
+        {
+            "type": "logs",
+            "title": "Live Container Logs",
+            "datasource": "Loki",
+            "gridPos": {
+                "x": 0,
+                "y": 8,
+                "w": 24,
+                "h": 10
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "{job=\"docker\"}"
+                }
+            ],
+            "options": {
+                "showLabels": true,
+                "showTime": true,
+                "sortOrder": "Descending",
+                "wrapLogMessage": true,
+                "prettifyLogMessage": false,
+                "enableLogDetails": true,
+                "dedupStrategy": "none"
+            }
+        }
+    ],
+    "annotations": {
+        "list": []
+    },
+    "templating": {
+        "list": []
+    },
+    "links": []
+}
