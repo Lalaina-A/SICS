@@ -24,7 +24,7 @@ requests==2.31.0
 httpx==0.26.0
 
 # Data Processing
-pandas==2.0.3
+pandas==2.1.4
 numpy==1.24.3
 
 # Logging & Monitoring
