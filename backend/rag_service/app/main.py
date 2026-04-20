@@ -12,6 +12,7 @@ from app.database import engine, Base
 from app.routers import search
 from app.routers import rag
 from app.routers import documents
+from app.routers import analytics
 
 # Configure structlog
 structlog.configure(
@@ -93,6 +94,7 @@ async def root():
 app.include_router(search.router, prefix="/api/rag")
 app.include_router(rag.router, prefix="/api/rag")
 app.include_router(documents.router, prefix="/api/rag")
+app.include_router(analytics.router, prefix="/api/rag")
 
 
 # Global error handler
