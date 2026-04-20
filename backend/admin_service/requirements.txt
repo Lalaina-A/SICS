@@ -13,7 +13,7 @@ pydantic-settings==2.2.1
 # JWT & Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-PyJWT==2.8.1
+PyJWT==2.8.0
 
 # Scheduling & Background Jobs
 APScheduler==3.10.4
