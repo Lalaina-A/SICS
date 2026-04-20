@@ -9,6 +9,8 @@ import structlog
 
 from app.config import get_settings
 from app.database import engine, Base
+from app.services.scheduler import get_scheduler, setup_default_jobs
+from app.routers import audit, analytics, health, dashboard
 
 # Configure structlog
 structlog.configure(
@@ -42,10 +44,18 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     logger.info("✅ Database tables created/verified")
     
+    # Setup and start scheduler
+    scheduler = get_scheduler()
+    setup_default_jobs()
+    scheduler.start()
+    logger.info("📅 Scheduler started", jobs_count=len(scheduler.get_jobs()))
+    
     yield
     
     # Shutdown
     logger.info("📴 Admin Service shutting down")
+    scheduler.stop()
+    logger.info("✅ Scheduler stopped")
 
 
 # Create FastAPI app
@@ -66,6 +76,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include routers
+app.include_router(audit.router)
+app.include_router(analytics.router)
+app.include_router(health.router)
+app.include_router(dashboard.router)
 
 
 # Routes - Health & Info

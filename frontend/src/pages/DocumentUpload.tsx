@@ -1,0 +1,201 @@
+import { Container, Paper, Box, Button, Typography, Stack, Alert, LinearProgress } from '@mui/material'
+import { useState, useRef } from 'react'
+import FileUploadIcon from '@mui/icons-material/FileUpload'
+import CloudUploadIcon from '@mui/icons-material/CloudUpload'
+import api from '../api/client'
+
+interface UploadedFile {
+  name: string
+  size: number
+  status: 'success' | 'uploading' | 'error'
+  message?: string
+}
+
+const DocumentUpload = () => {
+  const [files, setFiles] = useState<UploadedFile[]>([])
+  const [loading, setLoading] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true)
+    } else if (e.type === 'dragleave') {
+      setDragActive(false)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragActive(false)
+
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFiles(e.dataTransfer.files)
+    }
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      handleFiles(e.target.files)
+    }
+  }
+
+  const handleFiles = async (fileList: FileList) => {
+    setLoading(true)
+
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i]
+      const uploadedFile: UploadedFile = {
+        name: file.name,
+        size: file.size,
+        status: 'uploading',
+      }
+      setFiles((prev) => [...prev, uploadedFile])
+
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+        await api.post('/documents/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.name === file.name
+              ? { ...f, status: 'success', message: 'Uploaded successfully' }
+              : f
+          )
+        )
+      } catch (error: any) {
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.name === file.name
+              ? {
+                  ...f,
+                  status: 'error',
+                  message: error.response?.data?.detail || 'Upload failed',
+                }
+              : f
+          )
+        )
+      }
+    }
+
+    setLoading(false)
+  }
+
+  return (
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" component="h1">
+          <FileUploadIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
+          Document Upload
+        </Typography>
+        <Typography variant="body2" color="textSecondary">
+          Upload documents to expand your knowledge base
+        </Typography>
+      </Box>
+
+      <Paper
+        elevation={2}
+        onDragEnter={handleDrag}
+        onDragLeave={handleDrag}
+        onDragOver={handleDrag}
+        onDrop={handleDrop}
+        sx={{
+          p: 4,
+          textAlign: 'center',
+          cursor: 'pointer',
+          backgroundColor: dragActive ? '#f5f5f5' : '#fafafa',
+          transition: 'all 0.3s ease',
+          border: dragActive ? '2px dashed #1976d2' : '2px dashed #ccc',
+          mb: 2,
+        }}
+        onClick={() => inputRef.current?.click()}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={handleChange}
+          accept=".pdf,.docx,.doc,.xlsx,.xls,.txt"
+        />
+
+        <CloudUploadIcon sx={{ fontSize: 48, color: '#1976d2', mb: 1 }} />
+        <Typography variant="h6" gutterBottom>
+          {dragActive ? 'Drop files here' : 'Drag and drop files here'}
+        </Typography>
+        <Typography variant="body2" color="textSecondary" gutterBottom>
+          or click to select files
+        </Typography>
+        <Typography variant="caption" color="textSecondary">
+          Supported formats: PDF, DOCX, XLSX, TXT
+        </Typography>
+
+        <Box sx={{ mt: 2 }}>
+          <Button variant="contained" component="span">
+            Select Files
+          </Button>
+        </Box>
+      </Paper>
+
+      {files.length > 0 && (
+        <Paper elevation={1} sx={{ p: 2 }}>
+          <Typography variant="h6" gutterBottom>
+            Upload History
+          </Typography>
+          <Stack spacing={1}>
+            {files.map((file, index) => (
+              <Box
+                key={index}
+                sx={{
+                  p: 1.5,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  backgroundColor:
+                    file.status === 'success'
+                      ? '#e8f5e9'
+                      : file.status === 'error'
+                        ? '#ffebee'
+                        : '#f5f5f5',
+                  borderRadius: 1,
+                }}
+              >
+                <Box>
+                  <Typography variant="body2" fontWeight="500">
+                    {file.name}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: 'right' }}>
+                  {file.status === 'uploading' ? (
+                    <LinearProgress sx={{ width: 100 }} />
+                  ) : (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color:
+                          file.status === 'success' ? '#2e7d32' : file.status === 'error' ? '#c62828' : '#666',
+                      }}
+                    >
+                      {file.message || file.status}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+            ))}
+          </Stack>
+        </Paper>
+      )}
+    </Container>
+  )
+}
+
+export default DocumentUpload
