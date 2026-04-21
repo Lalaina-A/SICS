@@ -1,4 +1,4 @@
-import { List, ListItem, ListItemButton, ListItemIcon, ListItemText, Box, useTheme, Typography, IconButton, Avatar, Tooltip } from '@mui/material'
+import { List, ListItem, ListItemButton, ListItemIcon, ListItemText, Box, useTheme, Typography, IconButton, Avatar, Tooltip, useMediaQuery, Drawer } from '@mui/material'
 import { useNavigate, useLocation } from 'react-router-dom'
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
@@ -7,6 +7,12 @@ import FolderIcon from '@mui/icons-material/Folder'
 import SettingsIcon from '@mui/icons-material/Settings'
 import MenuIcon from '@mui/icons-material/Menu'
 import MenuOpenIcon from '@mui/icons-material/MenuOpen'
+import AnalyticsIcon from '@mui/icons-material/Analytics'
+import ForumIcon from '@mui/icons-material/Forum'
+import HistoryIcon from '@mui/icons-material/History'
+import RateReviewIcon from '@mui/icons-material/RateReview'
+import ListAltIcon from '@mui/icons-material/ListAlt'
+import BadgeIcon from '@mui/icons-material/Badge'
 import { useAuthStore } from '../store/authStore'
 
 const drawerWidth = 280
@@ -16,6 +22,7 @@ export const Sidebar = ({ open, setOpen }: { open?: boolean; setOpen?: (val: boo
   const navigate = useNavigate()
   const location = useLocation()
   const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const { user } = useAuthStore()
   const isOpen = open !== undefined ? open : true
 
@@ -26,26 +33,33 @@ export const Sidebar = ({ open, setOpen }: { open?: boolean; setOpen?: (val: boo
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
     { label: 'RAG Chat', path: '/rag', icon: <SmartToyIcon /> },
+    { label: 'Query History', path: '/query-history', icon: <HistoryIcon /> },
     { label: 'Chat', path: '/chat', icon: <ChatIcon /> },
+    { label: 'Channels', path: '/channels', icon: <ForumIcon /> },
+    { label: 'Directory', path: '/directory', icon: <BadgeIcon /> },
     { label: 'Documents', path: '/documents', icon: <FolderIcon /> },
   ]
 
   if (user?.role === 'ADMIN' || user?.role === 'MANAGER') {
-    navItems.push({ label: 'Admin', path: '/admin', icon: <SettingsIcon /> })
+    navItems.push({ label: 'Admin Dashboard', path: '/admin', icon: <SettingsIcon /> })
+    navItems.push({ label: 'Audit Logs', path: '/audit-logs', icon: <ListAltIcon /> })
+    navItems.push({ label: 'Gap Analysis', path: '/gaps', icon: <AnalyticsIcon /> })
+    navItems.push({ label: 'Feedback', path: '/feedback', icon: <RateReviewIcon /> })
   }
 
-  return (
+  const content = (
     <Box
       sx={{
         position: 'fixed',
         left: 0,
         top: 0,
         bottom: 0,
-        width: isOpen ? drawerWidth : collapsedDrawerWidth,
+        width: isMobile ? drawerWidth : (isOpen ? drawerWidth : collapsedDrawerWidth),
+        transform: isMobile && !isOpen ? `translateX(-${drawerWidth}px)` : 'translateX(0)',
         flexShrink: 0,
         zIndex: theme.zIndex.drawer + 1,
         overflow: 'hidden',
-        backgroundColor: theme.palette.mode === 'dark' ? '#1f1d24' : '#f3edf7',
+        backgroundColor: theme.palette.mode === 'dark' ? '#181818' : '#f8f9fa',
         borderRight: `1px solid ${theme.palette.divider}`,
         boxShadow: theme.palette.mode === 'dark'
           ? '0 0 0 1px rgba(255,255,255,0.04), 16px 0 32px rgba(0,0,0,0.3)'
@@ -92,8 +106,8 @@ export const Sidebar = ({ open, setOpen }: { open?: boolean; setOpen?: (val: boo
                 minHeight: 48,
                 justifyContent: isOpen ? 'initial' : 'center',
                 px: isOpen ? 2.5 : 1,
-                backgroundColor: isActive ? theme.palette.primary.light : 'transparent',
-                color: isActive ? theme.palette.primary.dark : theme.palette.text.primary,
+                backgroundColor: isActive ? theme.palette.primary.main : 'transparent',
+                color: isActive ? '#ffffff' : theme.palette.text.primary,
                 transition: 'all 0.2s cubic-bezier(0.2, 0, 0, 1)',
                 position: 'relative',
                 overflow: 'hidden',
@@ -105,9 +119,9 @@ export const Sidebar = ({ open, setOpen }: { open?: boolean; setOpen?: (val: boo
                   pointerEvents: 'none',
                 },
                 '&:hover': {
-                  transform: 'translateX(4px)',
-                  backgroundColor: isActive ? theme.palette.primary.light : theme.palette.action.hover,
-                  boxShadow: isActive ? `inset 0 0 0 1px ${theme.palette.primary.main}40` : 'none',
+                  transform: isActive ? 'none' : 'translateX(4px)',
+                  backgroundColor: isActive ? theme.palette.primary.dark : theme.palette.action.hover,
+                  boxShadow: isActive ? `0 4px 12px ${theme.palette.primary.main}40` : 'none',
                 },
                 '&:active': {
                   transform: 'scale(0.98)',
@@ -147,6 +161,18 @@ export const Sidebar = ({ open, setOpen }: { open?: boolean; setOpen?: (val: boo
         })}
       </List>
     </Box>
+  )
+
+  return (
+    <>
+      {isMobile && isOpen && (
+        <Box
+          onClick={handleDrawerToggle}
+          sx={{ position: 'fixed', inset: 0, bgcolor: 'rgba(0,0,0,0.5)', zIndex: theme.zIndex.drawer }}
+        />
+      )}
+      {content}
+    </>
   )
 }
 export default Sidebar

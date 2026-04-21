@@ -1,5 +1,6 @@
 import { Box, TextField, Button, Stack, Typography, useTheme, Card, Avatar, List, ListItem, ListItemAvatar, ListItemText, InputAdornment, ListItemButton, Badge, Tabs, Tab, IconButton, Tooltip } from '@mui/material'
 import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ChatIcon from '@mui/icons-material/Chat'
 import SendIcon from '@mui/icons-material/Send'
 import SearchIcon from '@mui/icons-material/Search'
@@ -33,11 +34,13 @@ const mockUsers: User[] = [
 ]
 
 const mockChannels = [
-  { id: 'global', name: 'Global Chat', type: 'channel' },
+  { id: '1', name: 'General (L1)', type: 'channel' },
+  { id: '2', name: 'Secret Ops (L4)', type: 'channel' },
 ]
 
 const ChatPage = () => {
   const theme = useTheme()
+  const navigate = useNavigate()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputValue, setInputValue] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -136,7 +139,7 @@ const ChatPage = () => {
 
         <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)} variant="fullWidth" sx={{ borderBottom: `1px solid ${theme.palette.divider}`, minHeight: 48 }}>
           <Tab icon={<PersonIcon sx={{ mb: '0 !important' }} />} iconPosition="start" label="DMs" sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
-          <Tab icon={<AutoAwesomeIcon sx={{ mb: '0 !important' }} />} iconPosition="start" label="Global Chat" sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
+          <Tab icon={<GroupIcon sx={{ mb: '0 !important' }} />} iconPosition="start" label="Channels" sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
         </Tabs>
 
         <List sx={{ flex: 1, overflowY: 'auto', p: 1, '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: '4px' } }}>
@@ -207,11 +210,31 @@ const ChatPage = () => {
       }}>
         {/* Chat Header */}
         <Box sx={{ p: 2, px: 3, borderBottom: `1px solid ${theme.palette.divider}`, display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar sx={{ bgcolor: activeTab === 0 ? theme.palette.primary.main : theme.palette.secondary.main, width: 40, height: 40 }}>
+          <Avatar
+            onClick={() => activeTab === 0 && activeChat && navigate(`/profile/${activeChat}`)}
+            sx={{
+              bgcolor: activeTab === 0 ? theme.palette.primary.main : theme.palette.secondary.main,
+              width: 40,
+              height: 40,
+              cursor: activeTab === 0 ? 'pointer' : 'default',
+              transition: 'transform 0.2s ease',
+              '&:hover': activeTab === 0 ? { transform: 'scale(1.1)' } : {}
+            }}
+          >
             {activeTab === 0 ? <PersonIcon /> : <GroupIcon />}
           </Avatar>
           <Box>
-            <Typography variant="h6" fontWeight="700" sx={{ lineHeight: 1.2, fontSize: '1.05rem' }}>
+            <Typography
+              variant="h6"
+              fontWeight="700"
+              onClick={() => activeTab === 0 && activeChat && navigate(`/profile/${activeChat}`)}
+              sx={{
+                lineHeight: 1.2,
+                fontSize: '1.05rem',
+                cursor: activeTab === 0 ? 'pointer' : 'default',
+                '&:hover': activeTab === 0 ? { textDecoration: 'underline' } : {}
+              }}
+            >
               {activeTab === 0
                 ? mockUsers.find(u => u.id === activeChat)?.username || 'Select a user'
                 : mockChannels.find(c => c.id === activeChat)?.name || 'Select a channel'}
@@ -243,13 +266,37 @@ const ChatPage = () => {
                   }}
                 >
                   {!isMine && (
-                    <Avatar sx={{ width: 32, height: 32, bgcolor: theme.palette.primary.main, fontSize: 13, fontWeight: 700 }}>
+                    <Avatar
+                      onClick={() => navigate(`/profile/${msg.sender_id}`)}
+                      sx={{
+                        width: 32,
+                        height: 32,
+                        bgcolor: theme.palette.primary.main,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        transition: 'transform 0.2s ease',
+                        '&:hover': { transform: 'scale(1.1)' }
+                      }}
+                    >
                       {msg.username[0].toUpperCase()}
                     </Avatar>
                   )}
                   <Box sx={{ maxWidth: '75%' }}>
                     {!isMine && (
-                      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5, ml: 1, fontWeight: 500 }}>
+                      <Typography
+                        variant="caption"
+                        onClick={() => navigate(`/profile/${msg.sender_id}`)}
+                        sx={{
+                          color: 'text.secondary',
+                          display: 'block',
+                          mb: 0.5,
+                          ml: 1,
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                          '&:hover': { textDecoration: 'underline' }
+                        }}
+                      >
                         {msg.username}
                       </Typography>
                     )}
