@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { FriendshipStatus } from '@prisma/client';
 import { ChatService } from '../chat/chat.service';
+import { FriendshipStatus } from './friendship-status';
 
 @Injectable()
 export class FriendshipService {
@@ -51,7 +51,7 @@ export class FriendshipService {
     }
 
     const shouldDeleteRequest =
-      status === FriendshipStatus.BLOCKED || status === 'REJECTED';
+      status === FriendshipStatus.BLOCKED || status === FriendshipStatus.REJECTED;
 
     if (shouldDeleteRequest) {
       if (friendship.senderId !== userId && friendship.receiverId !== userId) {

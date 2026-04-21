@@ -6,10 +6,19 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies with increased timeout
-RUN npm ci --production=true \
+RUN if [ -f package-lock.json ]; then \
+    npm ci --include=dev \
+    --legacy-peer-deps \
     --fetch-timeout=60000 \
     --fetch-retry-mintimeout=20000 \
-    --fetch-retry-maxtimeout=120000
+    --fetch-retry-maxtimeout=120000; \
+    else \
+    npm install --include=dev \
+    --legacy-peer-deps \
+    --fetch-timeout=60000 \
+    --fetch-retry-mintimeout=20000 \
+    --fetch-retry-maxtimeout=120000; \
+    fi
 
 # Copy source code
 COPY . .

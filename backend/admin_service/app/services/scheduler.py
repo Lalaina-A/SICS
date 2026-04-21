@@ -153,7 +153,7 @@ def setup_default_jobs():
     scheduler.add_job(
         cleanup_logs,
         trigger="cron",
-        trigger_args={"day_of_week": "sunday", "hour": 2},
+        trigger_args={"day_of_week": "sun", "hour": 2},
         job_id="audit_cleanup"
     )
     

@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client';
+import { Role } from '../prisma';
 
 // User Data Transfer Object - Sanitized user data for responses and JWT
 

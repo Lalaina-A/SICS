@@ -120,13 +120,13 @@ test:
 health:
 	@echo "Checking service health..."
 	@echo "Auth Service:"
-	@curl -s http://localhost:8080/api/auth/health | jq . || echo "❌ Down"
+	@curl -ksS https://localhost:8443/api/auth/health | jq . || echo "❌ Down"
 	@echo "RAG Service:"
-	@curl -s http://localhost:8080/api/rag/health | jq . || echo "❌ Down"
+	@curl -ksS https://localhost:8443/api/rag/health | jq . || echo "❌ Down"
 	@echo "Admin Service:"
-	@curl -s http://localhost:8080/api/admin/health | jq . || echo "❌ Down"
+	@curl -ksS https://localhost:8443/api/admin/health | jq . || echo "❌ Down"
 	@echo "Social Service:"
-	@curl -s http://localhost:8080/api/social/health | jq . || echo "❌ Down"
+	@curl -ksS -X POST https://localhost:8443/api/social/internal/chat/health | jq . || echo "❌ Down"
 	@echo "Qdrant Vector DB:"
 	@curl -s http://localhost:6333/health | jq . || echo "❌ Down"
 
@@ -179,13 +179,10 @@ quick-start: run wait-ready health
 wait-ready:
 	@echo "⏳ Waiting for all services to be healthy..."
 	@for i in {1..60}; do \
-		STATUS=$$($(DC) ps --filter "status=running" -q | wc -l); \
-		if [ "$$STATUS" -ge 10 ]; then \
-			HEALTHY=$$($(DC) ps --filter "health=healthy" -q | wc -l); \
-			if [ "$$HEALTHY" -ge 5 ]; then \
-				echo "✅ All services healthy!"; \
-				break; \
-			fi; \
+		HEALTHY=$$($(DC) ps --format "{{.Status}}" | grep -c "(healthy)"); \
+		if [ "$$HEALTHY" -ge 5 ]; then \
+			echo "✅ All services healthy!"; \
+			break; \
 		fi; \
 		echo -n "."; \
 		sleep 1; \
@@ -200,16 +197,16 @@ quick-test:
 	@echo "🧪 Running quick integration tests..."
 	@echo ""
 	@echo "1️⃣  Testing Auth Service..."
-	@curl -s http://localhost:3001/health | jq . || echo "❌ Auth service failed"
+	@curl -ksS https://localhost:8443/api/auth/health | jq . || echo "❌ Auth service failed"
 	@echo ""
 	@echo "2️⃣  Testing RAG Service..."
-	@curl -s http://localhost:8001/health | jq . || echo "❌ RAG service failed"
+	@curl -ksS https://localhost:8443/api/rag/health | jq . || echo "❌ RAG service failed"
 	@echo ""
 	@echo "3️⃣  Testing Admin Service..."
-	@curl -s http://localhost:8002/health | jq . || echo "❌ Admin service failed"
+	@curl -ksS https://localhost:8443/api/admin/health | jq . || echo "❌ Admin service failed"
 	@echo ""
 	@echo "4️⃣  Testing Social Service..."
-	@curl -s http://localhost:3002/health | jq . || echo "❌ Social service failed"
+	@curl -ksS -X POST https://localhost:8443/api/social/internal/chat/health | jq . || echo "❌ Social service failed"
 	@echo ""
 	@echo "5️⃣  Testing Qdrant Vector DB..."
 	@curl -s http://localhost:6333/health | jq . || echo "❌ Qdrant failed"

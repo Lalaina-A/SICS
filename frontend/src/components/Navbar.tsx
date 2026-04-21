@@ -2,7 +2,6 @@ import { AppBar, Toolbar, Button, Box, Menu, MenuItem, Avatar } from '@mui/mater
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useState } from 'react'
-import MenuIcon from '@mui/icons-material/Menu'
 import LogoutIcon from '@mui/icons-material/Logout'
 
 const Navbar = () => {

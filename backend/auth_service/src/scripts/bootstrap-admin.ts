@@ -1,5 +1,5 @@
 import prisma from '../prisma';
-import { Role } from '@prisma/client';
+import { Role } from '../prisma';
 
 async function bootstrapAdmin(): Promise<void> {
   const configuredEmail = (process.env.FIRST_ADMIN_EMAIL ?? '').trim().toLowerCase();

@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://sics_admin:secret@localhost:5432/sics_admin"
+        "postgresql+psycopg://sics_admin:secret@localhost:5432/sics_admin"
     )
     SQLALCHEMY_ECHO: bool = os.getenv("SQLALCHEMY_ECHO", "False").lower() == "true"
 
@@ -50,8 +50,31 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = True
 
+    @property
+    def auth_service_url(self) -> str:
+        return self.AUTH_SERVICE_URL
+
+    @property
+    def rag_service_url(self) -> str:
+        return self.RAG_SERVICE_URL
+
+    @property
+    def social_service_url(self) -> str:
+        return self.SOCIAL_SERVICE_URL
+
+    @property
+    def audit_retention_days(self) -> int:
+        return self.AUDIT_LOG_RETENTION_DAYS
+
+    @property
+    def gap_sync_schedule(self) -> str:
+        return f"{self.NIGHTLY_JOB_HOUR:02d}:00"
+
 
 @lru_cache()
 def get_settings() -> Settings:
     """Get settings (cached)"""
     return Settings()
+
+
+settings = get_settings()

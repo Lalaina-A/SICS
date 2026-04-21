@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import prisma, { User } from '../prisma';
 import { hash, compare } from 'bcryptjs';
-import { Role, Status } from '@prisma/client';
+import { Role, Status } from '../prisma';
 import { UserDTO, AuthResponse, JwtPayload } from '../types';
 import * as speakeasy from 'speakeasy';
 import QRCode from 'qrcode';

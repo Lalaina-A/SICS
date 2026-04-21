@@ -12,10 +12,15 @@ interface Gap {
   detected_at: string
 }
 
+interface GapStats {
+  total_gaps_detected: number
+  gaps_by_severity?: Record<string, number>
+}
+
 const GapAnalysis = () => {
   const [gaps, setGaps] = useState<Gap[]>([])
   const [loading, setLoading] = useState(true)
-  const [stats, setStats] = useState<any>(null)
+  const [stats, setStats] = useState<GapStats | null>(null)
 
   useEffect(() => {
     fetchGaps()
@@ -36,14 +41,14 @@ const GapAnalysis = () => {
   const fetchStats = async () => {
     try {
       const response = await api.get('/analytics/summary')
-      setStats(response.data)
+      setStats((response.data ?? null) as GapStats | null)
     } catch (error) {
       console.error('Failed to fetch stats:', error)
     }
   }
 
   const getSeverityColor = (severity: string) => {
-    const colors: Record<string, any> = {
+    const colors: Record<string, 'error' | 'warning' | 'info' | 'success' | 'default'> = {
       critical: 'error',
       high: 'warning',
       medium: 'info',

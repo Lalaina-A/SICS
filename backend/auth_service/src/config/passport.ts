@@ -1,7 +1,7 @@
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import passport from 'passport';
 import prisma from '../prisma';
-import { Role, Status } from '@prisma/client';
+import { Role, Status } from '../prisma';
 
 // Username normalization helpers
 

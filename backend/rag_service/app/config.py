@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://sics_rag:secret@localhost:5432/sics_rag"
+        "postgresql+psycopg://sics_rag:secret@localhost:5432/sics_rag"
     )
     SQLALCHEMY_ECHO: bool = os.getenv("SQLALCHEMY_ECHO", "False").lower() == "true"
 

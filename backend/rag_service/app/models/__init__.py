@@ -33,7 +33,7 @@ class Document(Base):
     
     # Metadata
     source_url = Column(String(2048), nullable=True)
-    metadata = Column(JSON, nullable=True)
+    document_metadata = Column("metadata", JSON, nullable=True)
     
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -41,10 +41,6 @@ class Document(Base):
     
     # Relationships
     chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
-    
-    __table_args__ = (
-        {"indexes": [("uploaded_by_id", ), ("clearance_level", ), ("status", )]},
-    )
 
 
 class DocumentChunk(Base):
@@ -72,10 +68,6 @@ class DocumentChunk(Base):
     
     # Relationships
     document = relationship("Document", back_populates="chunks")
-    
-    __table_args__ = (
-        {"indexes": [("document_id", ), ("chunk_index", )]},
-    )
 
 
 class UserQuery(Base):
@@ -103,10 +95,6 @@ class UserQuery(Base):
     
     # Timestamps
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    
-    __table_args__ = (
-        {"indexes": [("user_id", ), ("created_at", ), ("is_gap", )]},
-    )
 
 
 class RAGSession(Base):
@@ -128,7 +116,3 @@ class RAGSession(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=True)
-    
-    __table_args__ = (
-        {"indexes": [("user_id", ), ("is_active", )]},
-    )

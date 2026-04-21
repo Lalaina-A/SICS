@@ -6,7 +6,6 @@ from typing import List, Optional, Tuple
 from pathlib import Path
 import uuid
 from docling.document_converter import DocumentConverter
-from docling_core.types import Document as DoclingDocument
 
 logger = logging.getLogger(__name__)
 

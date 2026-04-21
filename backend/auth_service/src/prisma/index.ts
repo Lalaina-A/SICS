@@ -1,15 +1,36 @@
 import { PrismaClient } from '@prisma/client';
 
-export type {
-  User,
-  OAuthAccount,
-  RefreshToken,
-  EmailVerification,
-  LoginAttempt,
-  AuditLog,
-} from '@prisma/client';
+export const Role = {
+  ADMIN: 'ADMIN',
+  MANAGER: 'MANAGER',
+  USER: 'USER',
+} as const;
 
-export { Role, Status } from '@prisma/client';
+export type Role = (typeof Role)[keyof typeof Role];
+
+export const Status = {
+  OFFLINE: 'OFFLINE',
+  ONLINE: 'ONLINE',
+  AWAY: 'AWAY',
+} as const;
+
+export type Status = (typeof Status)[keyof typeof Status];
+
+export type User = {
+  id: string;
+  username: string;
+  email: string;
+  avatar_url?: string | null;
+  role: Role;
+  clearance_level: number;
+  password_hash?: string;
+  is_active?: boolean;
+  email_verified?: boolean;
+  is_2fa_enabled?: boolean;
+  totp_secret?: string | null;
+  backup_codes_hash?: string | null;
+  status: Status;
+};
 
 const prisma = new PrismaClient({
   log: ['query', 'error', 'warn'],

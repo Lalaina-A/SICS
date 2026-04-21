@@ -5,7 +5,7 @@ from typing import Optional, Dict
 from datetime import datetime, timedelta
 from jose import JWTError, jwt
 from fastapi import HTTPException, Depends, status
-from fastapi.security import HTTPBearer, HTTPAuthCredentials
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -13,7 +13,7 @@ settings = get_settings()
 security = HTTPBearer()
 
 
-async def verify_jwt_token(credentials: HTTPAuthCredentials = Depends(security)) -> Dict:
+async def verify_jwt_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict:
     """Verify JWT token and extract claims"""
     try:
         token = credentials.credentials
@@ -51,7 +51,7 @@ async def verify_jwt_token(credentials: HTTPAuthCredentials = Depends(security))
         )
 
 
-async def verify_internal_token(credentials: HTTPAuthCredentials = Depends(security)) -> str:
+async def verify_internal_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
     """Verify internal service token"""
     try:
         token = credentials.credentials

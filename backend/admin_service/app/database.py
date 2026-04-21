@@ -12,7 +12,6 @@ engine = create_engine(
     settings.DATABASE_URL,
     echo=settings.SQLALCHEMY_ECHO,
     pool_pre_ping=True,  # Verify connections before using
-    connect_args={"connect_timeout": 10}
 )
 
 # Create session factory

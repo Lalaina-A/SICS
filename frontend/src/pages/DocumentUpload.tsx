@@ -1,4 +1,4 @@
-import { Container, Paper, Box, Button, Typography, Stack, Alert, LinearProgress } from '@mui/material'
+import { Container, Paper, Box, Button, Typography, Stack, LinearProgress } from '@mui/material'
 import { useState, useRef } from 'react'
 import FileUploadIcon from '@mui/icons-material/FileUpload'
 import CloudUploadIcon from '@mui/icons-material/CloudUpload'
@@ -13,7 +13,7 @@ interface UploadedFile {
 
 const DocumentUpload = () => {
   const [files, setFiles] = useState<UploadedFile[]>([])
-  const [loading, setLoading] = useState(false)
+  const [, setLoading] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -74,10 +74,10 @@ const DocumentUpload = () => {
           prev.map((f) =>
             f.name === file.name
               ? {
-                  ...f,
-                  status: 'error',
-                  message: error.response?.data?.detail || 'Upload failed',
-                }
+                ...f,
+                status: 'error',
+                message: error.response?.data?.detail || 'Upload failed',
+              }
               : f
           )
         )

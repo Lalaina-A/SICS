@@ -3,8 +3,8 @@ import { FriendshipGateway } from './friendship.gateway';
 import { FriendshipService } from './friendship.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { FriendshipStatus } from '@prisma/client';
 import { Socket } from 'socket.io';
+import { FriendshipStatus } from './friendship-status';
 
 describe('FriendshipGateway', () => {
   let gateway: FriendshipGateway;

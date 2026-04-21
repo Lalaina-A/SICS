@@ -48,6 +48,9 @@ class GapAnalysisResponse(BaseModel):
         from_attributes = True
 
 
+GapAnalysisSchema = GapAnalysisResponse
+
+
 # ============================================
 # Analytics Schemas
 # ============================================
@@ -76,6 +79,9 @@ class AnalyticsSnapshotResponse(BaseModel):
         from_attributes = True
 
 
+AnalyticsSnapshotSchema = AnalyticsSnapshotResponse
+
+
 # ============================================
 # System Health Schemas
 # ============================================
@@ -94,6 +100,9 @@ class SystemHealthResponse(BaseModel):
     error_rate: Optional[float] = None
     cache_hit_rate: Optional[float] = None
     timestamp: datetime
+
+
+SystemHealthSchema = SystemHealthResponse
 
 
 # ============================================
@@ -119,3 +128,10 @@ class UserActivityReport(BaseModel):
     last_activity: datetime
     clearance_level: int
     active: bool
+
+
+AuditLogSchema = AuditLogResponse
+CreateAuditLogSchema = AuditLogRequest
+GapAnalysisSchema = GapAnalysisResponse
+AnalyticsSnapshotSchema = AnalyticsSnapshotResponse
+SystemHealthSchema = SystemHealthResponse

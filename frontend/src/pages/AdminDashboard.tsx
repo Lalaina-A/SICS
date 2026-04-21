@@ -169,7 +169,7 @@ const AdminDashboard = () => {
 
       {/* Tabs for Audit Logs */}
       <Paper>
-        <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)}>
+        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
           <Tab label="Audit Logs" />
           <Tab label="Gap Analysis" />
           <Tab label="Performance" />

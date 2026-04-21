@@ -1,7 +1,6 @@
 import { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import { Box, CircularProgress } from '@mui/material'
 
 interface ProtectedRouteProps {
   children: ReactNode

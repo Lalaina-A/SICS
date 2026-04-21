@@ -10,10 +10,10 @@ import {
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { FriendshipStatus } from '@prisma/client';
 import { FriendshipService } from './friendship.service';
 import { UsePipes, ValidationPipe } from '@nestjs/common';
 import { CreateFriendshipDto } from './dto/create-friendship.dto';
+import { FriendshipStatus } from './friendship-status';
 
 interface AuthenticatedSocket extends Socket {
   data: {

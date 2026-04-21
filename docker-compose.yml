@@ -15,7 +15,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sics_auth -d sics_auth"]
+      test: [ "CMD-SHELL", "pg_isready -U sics_auth -d sics_auth" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,7 +33,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sics_rag -d sics_rag"]
+      test: [ "CMD-SHELL", "pg_isready -U sics_rag -d sics_rag" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -51,7 +51,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sics_admin -d sics_admin"]
+      test: [ "CMD-SHELL", "pg_isready -U sics_admin -d sics_admin" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -69,7 +69,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sics_social -d sics_social"]
+      test: [ "CMD-SHELL", "pg_isready -U sics_social -d sics_social" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -88,7 +88,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
+      test: [ "CMD-SHELL", "perl -MSocket -e 'socket(my $$s, PF_INET, SOCK_STREAM, getprotobyname(\"tcp\")) or exit 1; my $$addr = sockaddr_in(6333, inet_aton(\"127.0.0.1\")); connect($$s, $$addr) or exit 1; exit 0;'" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -116,7 +116,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health || exit 1"]
+      test: [ "CMD-SHELL", "node -e \"fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -135,7 +135,7 @@ services:
         condition: service_healthy
     environment:
       ENVIRONMENT: development
-      DATABASE_URL: postgresql+asyncpg://sics_rag:${RAG_DB_PASSWORD:-password}@rag-db:5432/sics_rag
+      DATABASE_URL: postgresql+psycopg://sics_rag:${RAG_DB_PASSWORD:-password}@rag-db:5432/sics_rag
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:-qdrant-dev-secret}
@@ -149,7 +149,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/docs || exit 1"]
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:8001/docs/ || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -166,7 +166,7 @@ services:
         condition: service_healthy
     environment:
       ENVIRONMENT: development
-      DATABASE_URL: postgresql+asyncpg://sics_admin:${ADMIN_DB_PASSWORD:-password}@admin-db:5432/sics_admin
+      DATABASE_URL: postgresql+psycopg://sics_admin:${ADMIN_DB_PASSWORD:-password}@admin-db:5432/sics_admin
       SOCIAL_SERVICE_INTERNAL_URL: http://social-service:3002
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-sics-internal-token-dev}
@@ -176,7 +176,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/docs || exit 1"]
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:8002/health/ || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -203,7 +203,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3002/health || exit 1"]
+      test: [ "CMD-SHELL", "node -e \"fetch('http://localhost:3002/internal/chat/health', { method: 'POST' }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -366,4 +366,3 @@ volumes:
 networks:
   sics-network:
     driver: bridge
-
