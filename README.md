@@ -705,5 +705,3 @@ All AI-generated code was reviewed, understood, tested, and modified before incl
 ---
 
 ## License
-
-Educational project developed for the 42 curriculum.
