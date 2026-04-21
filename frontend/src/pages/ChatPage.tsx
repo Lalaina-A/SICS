@@ -7,7 +7,6 @@ import SearchIcon from '@mui/icons-material/Search'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import GroupIcon from '@mui/icons-material/Group'
 import PersonIcon from '@mui/icons-material/Person'
-import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import io from 'socket.io-client'
 
 interface ChatMessage {
@@ -167,9 +166,6 @@ const ChatPage = () => {
                     primaryTypographyProps={{ fontWeight: activeChat === user.id ? 700 : 500, fontSize: '0.95rem' }}
                     secondaryTypographyProps={{ fontSize: '0.75rem' }}
                   />
-                  <Tooltip title="Add Friend">
-                    <IconButton size="small" sx={{ color: 'text.secondary' }}><PersonAddIcon sx={{ fontSize: 18 }} /></IconButton>
-                  </Tooltip>
                 </ListItemButton>
               </ListItem>
             ))
