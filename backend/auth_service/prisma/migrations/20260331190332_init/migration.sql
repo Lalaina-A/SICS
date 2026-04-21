@@ -10,7 +10,7 @@ CREATE TABLE "users" (
     "username" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "password_hash" TEXT NOT NULL,
-    "role" "Role" NOT NULL DEFAULT 'PLAYER',
+    "role" "Role" NOT NULL DEFAULT 'USER',
     "status" "Status" NOT NULL DEFAULT 'OFFLINE',
     "avatar_url" TEXT,
     "email_verified" BOOLEAN NOT NULL DEFAULT false,

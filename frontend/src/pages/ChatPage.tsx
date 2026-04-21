@@ -20,7 +20,11 @@ const ChatPage = () => {
   const userId = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!).id : null
 
   useEffect(() => {
-    const newSocket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001')
+    const accessToken = localStorage.getItem('access_token')
+    const newSocket = io('/chat', {
+      path: '/api/social/chat/socket.io',
+      auth: accessToken ? { token: accessToken } : undefined,
+    })
 
     newSocket.on('connect', () => {
       console.log('Connected to chat server')

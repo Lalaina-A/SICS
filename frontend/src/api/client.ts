@@ -1,6 +1,14 @@
-import axios from 'axios'
+import axios, {
+  AxiosError,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const API_BASE_URL = '/api'
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -11,21 +19,25 @@ const api = axios.create({
 
 // Add request interceptor to include auth token
 api.interceptors.request.use(
-  (config) => {
+  (config: InternalAxiosRequestConfig) => {
     const token = localStorage.getItem('access_token')
     if (token) {
-      config.headers.Authorization = `Bearer ${token}`
+      config.headers.set('Authorization', `Bearer ${token}`)
     }
     return config
   },
-  (error) => Promise.reject(error)
+  (error: AxiosError) => Promise.reject(error)
 )
 
 // Add response interceptor for error handling
 api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config
+  (response: AxiosResponse) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined
+
+    if (!originalRequest) {
+      return Promise.reject(error)
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
@@ -43,7 +55,7 @@ api.interceptors.response.use(
 
         const { access_token } = response.data
         localStorage.setItem('access_token', access_token)
-        api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
+        api.defaults.headers.common.Authorization = `Bearer ${access_token}`
 
         return api(originalRequest)
       } catch (refreshError) {
