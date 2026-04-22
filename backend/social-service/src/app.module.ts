@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
-import { FriendshipModule } from './friendship/friendship.module';
 import { ChatModule } from './chat/chat.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
@@ -16,7 +15,6 @@ import { APP_GUARD } from '@nestjs/core';
       limit: Number(process.env.THROTTLE_LIMIT ?? 300),
     }]),
     PrismaModule,
-    FriendshipModule,
     ChatModule,
   ],
   providers: [
