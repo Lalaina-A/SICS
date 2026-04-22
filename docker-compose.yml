@@ -6,6 +6,8 @@ services:
     image: postgres:16-alpine
     container_name: sics-auth-db
     restart: always
+    ports:
+      - "5433:5432"
     environment:
       POSTGRES_USER: sics_auth
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:-password}
@@ -24,6 +26,8 @@ services:
     image: postgres:16-alpine
     container_name: sics-rag-db
     restart: always
+    ports:
+      - "5434:5432"
     environment:
       POSTGRES_USER: sics_rag
       POSTGRES_PASSWORD: ${RAG_DB_PASSWORD:-password}
@@ -42,6 +46,8 @@ services:
     image: postgres:16-alpine
     container_name: sics-admin-db
     restart: always
+    ports:
+      - "5435:5432"
     environment:
       POSTGRES_USER: sics_admin
       POSTGRES_PASSWORD: ${ADMIN_DB_PASSWORD:-password}
@@ -60,6 +66,8 @@ services:
     image: postgres:16-alpine
     container_name: sics-social-db
     restart: always
+    ports:
+      - "5436:5432"
     environment:
       POSTGRES_USER: sics_social
       POSTGRES_PASSWORD: ${SOCIAL_DB_PASSWORD:-password}
@@ -101,6 +109,8 @@ services:
       dockerfile: Dockerfile
     container_name: sics-auth-service
     restart: always
+    ports:
+      - "3001:3001"
     depends_on:
       auth-db:
         condition: service_healthy
@@ -109,6 +119,8 @@ services:
       DATABASE_URL: postgresql://sics_auth:${AUTH_DB_PASSWORD:-password}@auth-db:5432/sics_auth
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-sics-internal-token-dev}
+      EMAIL_VERIFICATION_REQUIRED: "false"
+      ALLOW_PUBLIC_REGISTRATION: "false"
       PORT: 3001
     volumes:
       - ./backend/auth_service/src:/app/src
@@ -188,6 +200,8 @@ services:
       dockerfile: Dockerfile
     container_name: sics-social-service
     restart: always
+    ports:
+      - "3002:3002"
     depends_on:
       social-db:
         condition: service_healthy
