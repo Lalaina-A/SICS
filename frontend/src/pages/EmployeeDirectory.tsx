@@ -1,40 +1,55 @@
-import { Box, Typography, Paper, Avatar, useTheme, Grid, TextField, InputAdornment, Button, CircularProgress } from '@mui/material';
+import {
+    Box,
+    Typography,
+    Paper,
+    Avatar,
+    useTheme,
+    Grid,
+    TextField,
+    InputAdornment,
+    Button,
+    CircularProgress,
+} from '@mui/material';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchIcon from '@mui/icons-material/Search';
+import api from '../api/client';
 
 interface Employee {
     id: number;
     username: string;
+    email: string;
     role: string;
+    clearance_level: number;
+    status: 'ONLINE' | 'OFFLINE' | 'AWAY';
+    avatar_url: string | null;
 }
-
-const mockEmployees: Employee[] = [
-    { id: 1, username: 'Admin_Super', role: 'ADMIN' },
-    { id: 2, username: 'Alice', role: 'MANAGER' },
-    { id: 3, username: 'Bob', role: 'ADMIN' },
-    { id: 4, username: 'Charlie', role: 'USER' },
-    { id: 5, username: 'Dave', role: 'USER' },
-    { id: 6, username: 'Eve', role: 'MANAGER' },
-    { id: 7, username: 'Frank', role: 'USER' },
-    { id: 8, username: 'Grace', role: 'USER' },
-];
 
 export default function EmployeeDirectory() {
     const theme = useTheme();
     const navigate = useNavigate();
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [employees, setEmployees] = useState<Employee[]>([]);
 
+    const fetchEmployees = () => {
+        setLoading(true);
+        setError(null);
+        api.get<Employee[]>('/auth/users')
+            .then(res => {
+                setEmployees(res.data);
+                setLoading(false);
+            })
+            .catch(() => {
+                setError('Failed to load employees. Please try again.');
+                setLoading(false);
+            });
+    };
+
     useEffect(() => {
-        // Simulate API fetch delay
-        const timer = setTimeout(() => {
-            setEmployees(mockEmployees);
-            setLoading(false);
-        }, 500);
-        return () => clearTimeout(timer);
-    }, []);
+        fetchEmployees();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const filteredEmployees = employees.filter(emp =>
         emp.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -43,15 +58,25 @@ export default function EmployeeDirectory() {
 
     const getRoleColor = (role: string) => {
         switch (role) {
-            case 'ADMIN': return '#d32f2f';
+            case 'ADMIN':   return '#d32f2f';
             case 'MANAGER': return '#f57c00';
-            case 'USER': return '#388e3c';
-            default: return theme.palette.primary.main;
+            case 'USER':    return '#388e3c';
+            default:        return theme.palette.primary.main;
+        }
+    };
+
+    const getStatusColor = (status?: string) => {
+        switch (status) {
+            case 'ONLINE':  return '#4caf50';
+            case 'AWAY':    return '#ff9800';
+            case 'OFFLINE':
+            default:        return '#9e9e9e';
         }
     };
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 3, p: 1 }}>
+            {/* Header row */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
                 <Typography variant="h5" sx={{ fontWeight: 700 }}>Employee Directory</Typography>
                 <TextField
@@ -66,17 +91,46 @@ export default function EmployeeDirectory() {
                                 <SearchIcon color="action" />
                             </InputAdornment>
                         ),
-                        sx: { borderRadius: '100px', backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)', '& fieldset': { border: 'none' } }
+                        sx: {
+                            borderRadius: '100px',
+                            backgroundColor: theme.palette.mode === 'dark'
+                                ? 'rgba(255,255,255,0.05)'
+                                : 'rgba(0,0,0,0.03)',
+                            '& fieldset': { border: 'none' },
+                        },
                     }}
                 />
             </Box>
 
+            {/* Body */}
             {loading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1 }}>
                     <CircularProgress />
                 </Box>
+            ) : error ? (
+                <Box sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flex: 1,
+                    gap: 2,
+                }}>
+                    <Typography variant="h6" color="error" sx={{ textAlign: 'center' }}>
+                        {error}
+                    </Typography>
+                    <Button variant="outlined" onClick={fetchEmployees}>
+                        Retry
+                    </Button>
+                </Box>
             ) : (
-                <Box sx={{ flex: 1, overflowY: 'auto', p: 1, '&::-webkit-scrollbar': { width: '6px' }, '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: '6px' } }}>
+                <Box sx={{
+                    flex: 1,
+                    overflowY: 'auto',
+                    p: 1,
+                    '&::-webkit-scrollbar': { width: '6px' },
+                    '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(0,0,0,0.1)', borderRadius: '6px' },
+                }}>
                     <Grid container spacing={3}>
                         {filteredEmployees.map(emp => (
                             <Grid item xs={12} sm={6} md={4} lg={3} key={emp.id}>
@@ -93,41 +147,77 @@ export default function EmployeeDirectory() {
                                         cursor: 'pointer',
                                         '&:hover': {
                                             transform: 'translateY(-4px)',
-                                            boxShadow: theme.palette.mode === 'dark' ? '0 8px 24px rgba(0,0,0,0.4)' : '0 8px 24px rgba(0,0,0,0.08)',
+                                            boxShadow: theme.palette.mode === 'dark'
+                                                ? '0 8px 24px rgba(0,0,0,0.4)'
+                                                : '0 8px 24px rgba(0,0,0,0.08)',
                                             borderColor: theme.palette.primary.main,
-                                        }
+                                        },
                                     }}
                                     onClick={() => navigate(`/profile/${emp.id}`)}
                                 >
-                                    <Avatar
-                                        sx={{
-                                            width: 64,
-                                            height: 64,
-                                            bgcolor: getRoleColor(emp.role),
-                                            fontSize: 24,
-                                            fontWeight: 700,
-                                            mb: 2,
-                                        }}
-                                    >
-                                        {emp.username.charAt(0).toUpperCase()}
-                                    </Avatar>
+                                    {/* Avatar with status dot */}
+                                    <Box sx={{ position: 'relative', mb: 2 }}>
+                                        <Avatar
+                                            src={emp.avatar_url ?? undefined}
+                                            sx={{
+                                                width: 64,
+                                                height: 64,
+                                                bgcolor: getRoleColor(emp.role),
+                                                fontSize: 24,
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {!emp.avatar_url && emp.username.charAt(0).toUpperCase()}
+                                        </Avatar>
+                                        {/* Status indicator dot */}
+                                        <Box
+                                            sx={{
+                                                position: 'absolute',
+                                                bottom: 2,
+                                                right: 2,
+                                                width: 14,
+                                                height: 14,
+                                                borderRadius: '50%',
+                                                backgroundColor: getStatusColor(emp.status),
+                                                border: `2px solid ${theme.palette.background.paper}`,
+                                            }}
+                                        />
+                                    </Box>
+
                                     <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5, textAlign: 'center' }}>
                                         {emp.username}
                                     </Typography>
-                                    <Box
-                                        sx={{
-                                            px: 1.5,
-                                            py: 0.5,
-                                            borderRadius: '100px',
-                                            backgroundColor: `${getRoleColor(emp.role)}20`,
-                                            color: getRoleColor(emp.role),
-                                            fontSize: '0.7rem',
-                                            fontWeight: 700,
-                                            mb: 2,
-                                        }}
-                                    >
-                                        {emp.role}
+
+                                    {/* Role badge + Clearance badge */}
+                                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center', mb: 2 }}>
+                                        <Box
+                                            sx={{
+                                                px: 1.5,
+                                                py: 0.5,
+                                                borderRadius: '100px',
+                                                backgroundColor: `${getRoleColor(emp.role)}20`,
+                                                color: getRoleColor(emp.role),
+                                                fontSize: '0.7rem',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {emp.role}
+                                        </Box>
+                                        <Box
+                                            sx={{
+                                                px: 1.5,
+                                                py: 0.5,
+                                                borderRadius: '100px',
+                                                backgroundColor: 'rgba(21,101,192,0.12)',
+                                                color: '#1565c0',
+                                                fontSize: '0.7rem',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            L{emp.clearance_level}
+                                        </Box>
                                     </Box>
+
                                     <Button
                                         variant="outlined"
                                         size="small"
@@ -144,8 +234,16 @@ export default function EmployeeDirectory() {
                             </Grid>
                         ))}
                     </Grid>
-                    {filteredEmployees.length === 0 && (
-                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 10, opacity: 0.5 }}>
+
+                    {filteredEmployees.length === 0 && !loading && (
+                        <Box sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            py: 10,
+                            opacity: 0.5,
+                        }}>
                             <SearchIcon sx={{ fontSize: 64, mb: 2 }} />
                             <Typography variant="h6">No employees found.</Typography>
                         </Box>

@@ -3,32 +3,66 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import BadgeIcon from '@mui/icons-material/Badge';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
+import SecurityIcon from '@mui/icons-material/Security';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChatIcon from '@mui/icons-material/Chat';
+import api from '../api/client';
+
+interface UserProfile {
+    id: number;
+    username: string;
+    email?: string;
+    role: string;
+    clearance_level: number;
+    status: 'ONLINE' | 'OFFLINE' | 'AWAY';
+    avatar_url: string | null;
+}
 
 export default function UserProfilePage() {
     const { userId } = useParams();
     const theme = useTheme();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
-
-    // In a real app, you would fetch the user's data from the backend here.
-    // For now, we use a placeholder mock to demonstrate restricted visibility.
-    const [profileData, setProfileData] = useState<any>(null);
+    const [error, setError] = useState<'not_found' | 'generic' | null>(null);
+    const [profileData, setProfileData] = useState<UserProfile | null>(null);
 
     useEffect(() => {
-        // Simulate API fetch delay
-        const timer = setTimeout(() => {
-            setProfileData({
-                id: userId,
-                username: `User_${userId?.substring(0, 4) || 'Unknown'}`,
-                role: 'USER',
-                // Notice we deliberately omit sensitive fields like email, 2FA status, and exact security sessions.
+        if (!userId) return;
+        setLoading(true);
+        setError(null);
+        api.get<UserProfile>(`/auth/users/${userId}`)
+            .then(res => {
+                setProfileData(res.data);
+                setLoading(false);
+            })
+            .catch((err: any) => {
+                setError(err?.response?.status === 404 ? 'not_found' : 'generic');
+                setLoading(false);
             });
-            setLoading(false);
-        }, 500);
-        return () => clearTimeout(timer);
     }, [userId]);
+
+    const getRoleColor = (role: string) => {
+        switch (role) {
+            case 'ADMIN':   return '#d32f2f';
+            case 'MANAGER': return '#f57c00';
+            case 'USER':    return '#388e3c';
+            default:        return theme.palette.primary.main;
+        }
+    };
+
+    const getStatusColor = (status?: string) => {
+        switch (status) {
+            case 'ONLINE':  return '#4caf50';
+            case 'AWAY':    return '#ff9800';
+            case 'OFFLINE':
+            default:        return '#9e9e9e';
+        }
+    };
+
+    const getStatusLabel = (status?: string) => {
+        if (!status) return 'Unknown';
+        return status.charAt(0) + status.slice(1).toLowerCase();
+    };
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 3, p: 1 }}>
@@ -47,8 +81,38 @@ export default function UserProfilePage() {
                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1 }}>
                     <CircularProgress />
                 </Box>
+            ) : error === 'not_found' ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 2 }}>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>User not found</Typography>
+                    <Typography color="text.secondary">
+                        This user doesn't exist or may have been removed.
+                    </Typography>
+                    <Button
+                        variant="outlined"
+                        startIcon={<ArrowBackIcon />}
+                        onClick={() => navigate(-1)}
+                        sx={{ borderRadius: '100px', mt: 1 }}
+                    >
+                        Go Back
+                    </Button>
+                </Box>
+            ) : error === 'generic' ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 2 }}>
+                    <Typography variant="h6" color="error">
+                        Failed to load profile. Please try again.
+                    </Typography>
+                    <Button
+                        variant="outlined"
+                        startIcon={<ArrowBackIcon />}
+                        onClick={() => navigate(-1)}
+                        sx={{ borderRadius: '100px', mt: 1 }}
+                    >
+                        Go Back
+                    </Button>
+                </Box>
             ) : (
                 <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                    {/* ── Sidebar card ── */}
                     <Paper
                         sx={{
                             width: 280,
@@ -59,30 +123,53 @@ export default function UserProfilePage() {
                             border: `1px solid ${theme.palette.divider}`,
                             p: 3,
                             alignItems: 'center',
-                            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
+                            backgroundColor: theme.palette.mode === 'dark'
+                                ? 'rgba(255,255,255,0.02)'
+                                : 'rgba(0,0,0,0.02)',
                         }}
                         elevation={0}
                     >
-                        <Avatar
-                            sx={{
-                                width: 80,
-                                height: 80,
-                                bgcolor: theme.palette.primary.main,
-                                fontSize: 32,
-                                fontWeight: 700,
-                                mb: 2,
-                            }}
-                        >
-                            {profileData?.username?.charAt(0).toUpperCase() || 'U'}
-                        </Avatar>
+                        {/* Avatar with status dot */}
+                        <Box sx={{ position: 'relative', mb: 2 }}>
+                            <Avatar
+                                src={profileData?.avatar_url || undefined}
+                                sx={{
+                                    width: 80,
+                                    height: 80,
+                                    bgcolor: getRoleColor(profileData?.role ?? ''),
+                                    fontSize: 32,
+                                    fontWeight: 700,
+                                }}
+                            >
+                                {!profileData?.avatar_url && (
+                                    profileData?.username?.charAt(0).toUpperCase() ?? 'U'
+                                )}
+                            </Avatar>
+                            <Box
+                                title={getStatusLabel(profileData?.status)}
+                                sx={{
+                                    position: 'absolute',
+                                    bottom: 3,
+                                    right: 3,
+                                    width: 16,
+                                    height: 16,
+                                    borderRadius: '50%',
+                                    backgroundColor: getStatusColor(profileData?.status),
+                                    border: `2.5px solid ${theme.palette.background.paper}`,
+                                }}
+                            />
+                        </Box>
+
                         <Typography variant="h6">{profileData?.username}</Typography>
-                        <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
+
+                        {/* Role + Clearance badges */}
+                        <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center' }}>
                             <Box
                                 sx={{
                                     px: 1.5,
                                     py: 0.5,
                                     borderRadius: '100px',
-                                    backgroundColor: theme.palette.primary.main,
+                                    backgroundColor: getRoleColor(profileData?.role ?? ''),
                                     color: 'white',
                                     fontSize: '0.75rem',
                                     fontWeight: 700,
@@ -90,9 +177,22 @@ export default function UserProfilePage() {
                             >
                                 {profileData?.role}
                             </Box>
+                            <Box
+                                sx={{
+                                    px: 1.5,
+                                    py: 0.5,
+                                    borderRadius: '100px',
+                                    backgroundColor: 'rgba(21,101,192,0.13)',
+                                    color: theme.palette.mode === 'dark' ? '#90caf9' : '#1565c0',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                L{profileData?.clearance_level}
+                            </Box>
                         </Box>
 
-                        <Divider sx={{ w: '100%', my: 3, width: '100%' }} />
+                        <Divider sx={{ my: 3, width: '100%' }} />
 
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%' }}>
                             <Button
@@ -107,6 +207,7 @@ export default function UserProfilePage() {
                         </Box>
                     </Paper>
 
+                    {/* ── Main info panel ── */}
                     <Paper
                         sx={{
                             flex: 1,
@@ -122,23 +223,159 @@ export default function UserProfilePage() {
                         <Typography variant="h6" sx={{ mb: 4, fontWeight: 700 }}>Public Information</Typography>
 
                         <Grid container spacing={3} sx={{ maxWidth: 800 }}>
+                            {/* Username */}
                             <Grid item xs={12} md={6}>
-                                <Paper sx={{ p: 2.5, borderRadius: '12px', display: 'flex', alignItems: 'flex-start', gap: 2, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)' }} elevation={0}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
                                     <BadgeIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
                                     <Box>
-                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>Username</Typography>
-                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>{profileData?.username}</Typography>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Username
+                                        </Typography>
+                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                                            {profileData?.username}
+                                        </Typography>
                                     </Box>
                                 </Paper>
                             </Grid>
+
+                            {/* Role */}
                             <Grid item xs={12} md={6}>
-                                <Paper sx={{ p: 2.5, borderRadius: '12px', display: 'flex', alignItems: 'flex-start', gap: 2, bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)' }} elevation={0}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
                                     <VerifiedUserIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
                                     <Box>
-                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>Role</Typography>
-                                        <Box sx={{ display: 'inline-block', px: 1.5, py: 0.5, borderRadius: '100px', backgroundColor: `${theme.palette.primary.main}20`, color: theme.palette.primary.main, fontSize: '0.8rem', fontWeight: 700 }}>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Role
+                                        </Typography>
+                                        <Box
+                                            sx={{
+                                                display: 'inline-block',
+                                                px: 1.5,
+                                                py: 0.5,
+                                                borderRadius: '100px',
+                                                backgroundColor: `${getRoleColor(profileData?.role ?? '')}20`,
+                                                color: getRoleColor(profileData?.role ?? ''),
+                                                fontSize: '0.8rem',
+                                                fontWeight: 700,
+                                            }}
+                                        >
                                             {profileData?.role}
                                         </Box>
+                                    </Box>
+                                </Paper>
+                            </Grid>
+
+                            {/* Clearance Level */}
+                            <Grid item xs={12} md={6}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
+                                    <SecurityIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
+                                    <Box>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Clearance Level
+                                        </Typography>
+                                        <Box
+                                            sx={{
+                                                display: 'inline-block',
+                                                px: 1.5,
+                                                py: 0.5,
+                                                borderRadius: '100px',
+                                                backgroundColor: 'rgba(21,101,192,0.13)',
+                                                color: theme.palette.mode === 'dark' ? '#90caf9' : '#1565c0',
+                                                fontSize: '0.8rem',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            L{profileData?.clearance_level}
+                                        </Box>
+                                    </Box>
+                                </Paper>
+                            </Grid>
+
+                            {/* Status */}
+                            <Grid item xs={12} md={6}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
+                                    {/* Coloured status dot used as the row icon */}
+                                    <Box
+                                        sx={{
+                                            mt: 0.5,
+                                            width: 22,
+                                            height: 22,
+                                            flexShrink: 0,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}
+                                    >
+                                        <Box
+                                            sx={{
+                                                width: 14,
+                                                height: 14,
+                                                borderRadius: '50%',
+                                                backgroundColor: getStatusColor(profileData?.status),
+                                                boxShadow: `0 0 6px ${getStatusColor(profileData?.status)}88`,
+                                            }}
+                                        />
+                                    </Box>
+                                    <Box>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Status
+                                        </Typography>
+                                        <Typography
+                                            variant="body1"
+                                            sx={{
+                                                fontWeight: 600,
+                                                color: getStatusColor(profileData?.status),
+                                            }}
+                                        >
+                                            {getStatusLabel(profileData?.status)}
+                                        </Typography>
                                     </Box>
                                 </Paper>
                             </Grid>

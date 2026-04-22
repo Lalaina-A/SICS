@@ -1,19 +1,28 @@
-import { Box, TextField, Button, Stack, Typography, CircularProgress, useTheme, Card } from '@mui/material'
+import { Box, TextField, Button, Stack, Typography, CircularProgress, useTheme, Card, Chip } from '@mui/material'
 import { useState, useEffect, useRef } from 'react'
 import ChatBubbleIcon from '@mui/icons-material/ChatBubble'
 import SendIcon from '@mui/icons-material/Send'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import api from '../api/client'
+import { useAuthStore } from '../store/authStore'
+
+interface Source {
+  filename: string
+  page?: number
+}
 
 interface Message {
   id?: string
   role: 'user' | 'assistant'
   content: string
   timestamp?: string
+  sources?: Source[]
+  confidence?: number
 }
 
 const RAGChat = () => {
   const theme = useTheme()
+  const { user } = useAuthStore()
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: 'Hello! Ask me anything about your documents.' },
   ])
@@ -38,10 +47,17 @@ const RAGChat = () => {
     setLoading(true)
 
     try {
-      const response = await api.post('/rag/generate', { query: inputValue })
+      const response = await api.post('/rag/generate', {
+        query: inputValue,
+        user_id: user?.id,
+        user_clearance: user?.clearance_level ?? 1,
+        include_sources: true,
+      })
       const assistantMessage: Message = {
         role: 'assistant',
         content: response.data.answer,
+        sources: response.data.sources,
+        confidence: response.data.confidence_score,
       }
       setMessages((prev) => [...prev, assistantMessage])
     } catch (error: any) {
@@ -154,6 +170,27 @@ const RAGChat = () => {
                   >
                     {msg.content}
                   </Typography>
+                  {msg.role === 'assistant' && msg.confidence !== undefined && (
+                    <Typography
+                      variant="caption"
+                      sx={{ display: 'block', mt: 0.75, color: theme.palette.text.secondary, fontWeight: 500 }}
+                    >
+                      Confidence: {Math.round(msg.confidence * 100)}%
+                    </Typography>
+                  )}
+                  {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
+                    <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                      {msg.sources.map((source, i) => (
+                        <Chip
+                          key={i}
+                          label={source.page != null ? `${source.filename} · p.${source.page}` : source.filename}
+                          size="small"
+                          variant="outlined"
+                          sx={{ fontSize: '0.68rem', height: 20, borderRadius: '6px' }}
+                        />
+                      ))}
+                    </Box>
+                  )}
                 </Card>
               </Box>
             ))

@@ -6,6 +6,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import ProtectedRoute from "./components/ProtectedRoute";
 import {
   Box,
   CssBaseline,
@@ -377,24 +378,121 @@ function AppContent({
               }
             />
 
-            {/* Protected routes */}
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/profile/:userId" element={<UserProfilePage />} />
-            <Route path="/directory" element={<EmployeeDirectory />} />
-            <Route path="/chat" element={<ChatPage />} />
-            <Route path="/rag" element={<RAGChat />} />
-            <Route path="/documents" element={<DocumentUpload />} />
-            <Route path="/gaps" element={<GapAnalysis />} />
-            <Route path="/admin" element={<AdminDashboard />} />
+            {/* Protected routes — any authenticated user */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile/:userId"
+              element={
+                <ProtectedRoute>
+                  <UserProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/directory"
+              element={
+                <ProtectedRoute>
+                  <EmployeeDirectory />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/chat"
+              element={
+                <ProtectedRoute>
+                  <ChatPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/channels"
+              element={
+                <ProtectedRoute>
+                  <ChannelsManager />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/rag"
+              element={
+                <ProtectedRoute>
+                  <RAGChat />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/documents"
+              element={
+                <ProtectedRoute>
+                  <DocumentUpload />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/totp-setup"
+              element={
+                <ProtectedRoute>
+                  <TOTPSetup />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/query-history"
+              element={
+                <ProtectedRoute>
+                  <QueryHistory />
+                </ProtectedRoute>
+              }
+            />
 
-            {/* Unimplemented frontend capabilities added */}
-            <Route path="/totp-setup" element={<TOTPSetup />} />
-            <Route path="/channels" element={<ChannelsManager />} />
-            <Route path="/audit-logs" element={<AuditLogs />} />
-            <Route path="/query-history" element={<QueryHistory />} />
-
-            <Route path="/feedback" element={<FeedbackViewer />} />
+            {/* Protected routes — ADMIN or MANAGER only */}
+            <Route
+              path="/gaps"
+              element={
+                <ProtectedRoute requiredRole={["ADMIN", "MANAGER"]}>
+                  <GapAnalysis />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requiredRole={["ADMIN", "MANAGER"]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/audit-logs"
+              element={
+                <ProtectedRoute requiredRole={["ADMIN", "MANAGER"]}>
+                  <AuditLogs />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/feedback"
+              element={
+                <ProtectedRoute requiredRole={["ADMIN", "MANAGER"]}>
+                  <FeedbackViewer />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Default route */}
             <Route

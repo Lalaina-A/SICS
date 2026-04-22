@@ -1,62 +1,103 @@
-import { create } from 'zustand'
-import api from '../api/client'
+import { create } from "zustand";
+import api from "../api/client";
 
 export interface AuthUser {
-  id: number
-  email: string
-  username: string
-  role: 'USER' | 'MANAGER' | 'ADMIN'
-  clearance_level: 1 | 2 | 3 | 4
-  totp_enabled: boolean
+  id: number;
+  email: string;
+  username: string;
+  role: "USER" | "MANAGER" | "ADMIN";
+  clearance_level: 1 | 2 | 3 | 4;
+  totp_enabled: boolean;
+  avatar?: string;
 }
 
 interface AuthState {
-  user: AuthUser | null
-  accessToken: string | null
-  refreshToken: string | null
-  isAuthenticated: boolean
+  user: AuthUser | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  twoFAToken: string | null;
+  isAuthenticated: boolean;
+  pendingTwoFA: boolean;
 
-  login: (email: string, password: string) => Promise<void>
-  signup: (email: string, username: string, password: string) => Promise<void>
-  logout: () => void
-  verifyTOTP: (code: string) => Promise<void>
-  setupTOTP: () => Promise<{ qr_code: string; secret: string }>
-  loadAuthFromStorage: () => void
-  setAuthTokens: (accessToken: string, refreshToken: string, user: AuthUser) => void
+  login: (email: string, password: string) => Promise<void>;
+  signup: (email: string, username: string, password: string) => Promise<void>;
+  logout: () => void;
+  verifyTOTP: (code: string) => Promise<void>;
+  setupTOTP: () => Promise<{
+    secret: string;
+    qrCode: string;
+    backupCodes: string[];
+  }>;
+  confirmTOTP: (
+    totpCode: string,
+    secret: string,
+  ) => Promise<{ message: string; backupCodes: string[] }>;
+  loadAuthFromStorage: () => void;
+  setAuthTokens: (
+    accessToken: string,
+    refreshToken: string,
+    user: AuthUser,
+  ) => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   accessToken: null,
   refreshToken: null,
+  twoFAToken: null,
   isAuthenticated: false,
+  pendingTwoFA: false,
 
   login: async (email: string, password: string) => {
-    const response = await api.post('/auth/login', { email, password })
-    const { access_token, refresh_token, user } = response.data
+    const response = await api.post("/auth/login", { email, password });
+    const { token, refreshToken, user, requires2FA } = response.data;
+
+    if (requires2FA) {
+      // Store the short-lived 2FA token and mark pending — do NOT set isAuthenticated yet
+      set({
+        twoFAToken: token ?? null,
+        pendingTwoFA: true,
+        isAuthenticated: false,
+        accessToken: null,
+        refreshToken: null,
+        user: null,
+      });
+      return;
+    }
+
     set({
-      accessToken: access_token,
-      refreshToken: refresh_token,
+      accessToken: token,
+      refreshToken: refreshToken,
       user,
       isAuthenticated: true,
-    })
-    localStorage.setItem('access_token', access_token)
-    localStorage.setItem('refresh_token', refresh_token)
-    localStorage.setItem('user', JSON.stringify(user))
+      pendingTwoFA: false,
+      twoFAToken: null,
+    });
+    localStorage.setItem("access_token", token);
+    localStorage.setItem("refresh_token", refreshToken);
+    localStorage.setItem("user", JSON.stringify(user));
+    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
   },
 
   signup: async (email: string, username: string, password: string) => {
-    const response = await api.post('/auth/signup', { email, username, password })
-    const { access_token, refresh_token, user } = response.data
+    const response = await api.post("/auth/register", {
+      email,
+      username,
+      password,
+    });
+    const { token, refreshToken, user } = response.data;
     set({
-      accessToken: access_token,
-      refreshToken: refresh_token,
+      accessToken: token,
+      refreshToken: refreshToken,
       user,
       isAuthenticated: true,
-    })
-    localStorage.setItem('access_token', access_token)
-    localStorage.setItem('refresh_token', refresh_token)
-    localStorage.setItem('user', JSON.stringify(user))
+      pendingTwoFA: false,
+      twoFAToken: null,
+    });
+    localStorage.setItem("access_token", token);
+    localStorage.setItem("refresh_token", refreshToken);
+    localStorage.setItem("user", JSON.stringify(user));
+    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
   },
 
   logout: () => {
@@ -64,36 +105,60 @@ export const useAuthStore = create<AuthState>((set) => ({
       user: null,
       accessToken: null,
       refreshToken: null,
+      twoFAToken: null,
       isAuthenticated: false,
-    })
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
-    localStorage.removeItem('user')
-    api.defaults.headers.common['Authorization'] = ''
+      pendingTwoFA: false,
+    });
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    localStorage.removeItem("user");
+    api.defaults.headers.common["Authorization"] = "";
   },
 
   verifyTOTP: async (code: string) => {
-    const response = await api.post('/auth/totp/verify', { code })
-    const { access_token, refresh_token, user } = response.data
+    const { twoFAToken } = get();
+
+    // Send the short-lived 2FA token in the Authorization header so the server
+    // can identify which partial-login session this verification belongs to.
+    // The request interceptor only sets Authorization when access_token exists in
+    // localStorage; since we haven't stored it yet, our custom header is preserved.
+    const response = await api.post(
+      "/auth/verify-2fa",
+      { totpCode: code },
+      twoFAToken
+        ? { headers: { Authorization: `Bearer ${twoFAToken}` } }
+        : undefined,
+    );
+
+    const { token, refreshToken, user } = response.data;
     set({
-      accessToken: access_token,
-      refreshToken: refresh_token,
+      accessToken: token,
+      refreshToken: refreshToken,
       user,
       isAuthenticated: true,
-    })
-    localStorage.setItem('access_token', access_token)
-    localStorage.setItem('refresh_token', refresh_token)
+      pendingTwoFA: false,
+      twoFAToken: null,
+    });
+    localStorage.setItem("access_token", token);
+    localStorage.setItem("refresh_token", refreshToken);
+    localStorage.setItem("user", JSON.stringify(user));
+    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
   },
 
   setupTOTP: async () => {
-    const response = await api.post('/auth/totp/setup')
-    return response.data
+    const response = await api.post("/auth/2fa/setup");
+    return response.data;
+  },
+
+  confirmTOTP: async (totpCode: string, secret: string) => {
+    const response = await api.post("/auth/2fa/confirm", { totpCode, secret });
+    return response.data;
   },
 
   loadAuthFromStorage: () => {
-    const accessToken = localStorage.getItem('access_token')
-    const refreshToken = localStorage.getItem('refresh_token')
-    const user = localStorage.getItem('user')
+    const accessToken = localStorage.getItem("access_token");
+    const refreshToken = localStorage.getItem("refresh_token");
+    const user = localStorage.getItem("user");
 
     if (accessToken && refreshToken && user) {
       set({
@@ -101,21 +166,29 @@ export const useAuthStore = create<AuthState>((set) => ({
         refreshToken,
         user: JSON.parse(user),
         isAuthenticated: true,
-      })
-      api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`
+        pendingTwoFA: false,
+        twoFAToken: null,
+      });
+      api.defaults.headers.common["Authorization"] = `Bearer ${accessToken}`;
     }
   },
 
-  setAuthTokens: (accessToken: string, refreshToken: string, user: AuthUser) => {
+  setAuthTokens: (
+    accessToken: string,
+    refreshToken: string,
+    user: AuthUser,
+  ) => {
     set({
       accessToken,
       refreshToken,
       user,
       isAuthenticated: true,
-    })
-    localStorage.setItem('access_token', accessToken)
-    localStorage.setItem('refresh_token', refreshToken)
-    localStorage.setItem('user', JSON.stringify(user))
-    api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`
+      pendingTwoFA: false,
+      twoFAToken: null,
+    });
+    localStorage.setItem("access_token", accessToken);
+    localStorage.setItem("refresh_token", refreshToken);
+    localStorage.setItem("user", JSON.stringify(user));
+    api.defaults.headers.common["Authorization"] = `Bearer ${accessToken}`;
   },
-}))
+}));
