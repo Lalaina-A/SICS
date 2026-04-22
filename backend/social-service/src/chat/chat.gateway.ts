@@ -39,7 +39,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   async handleConnection(client: AuthenticatedSocket) {
     try {
-      let token = client.handshake.auth?.token || client.handshake.headers?.authorization;
+      let token =
+        client.handshake.auth?.token || client.handshake.headers?.authorization;
 
       if (!token) {
         throw new Error('No token found');
@@ -62,7 +63,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const wasOffline = sockets.size === 0;
       sockets.add(client.id);
       this.userSockets.set(user.userId, sockets);
-      
+
       // Store both userId and clearance_level for access control
       client.data = {
         userId: user.userId,
@@ -119,7 +120,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       await this.chatService.joinChannel(userId, channelId, clearance_level);
 
       client.join(`channel:${channelId}`);
-      
+
       // Notify others in channel that user joined
       this.server.to(`channel:${channelId}`).emit('user_joined_channel', {
         userId,
@@ -130,7 +131,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to join channel',
+        error:
+          error instanceof Error ? error.message : 'Failed to join channel',
       };
     }
   }
@@ -155,12 +157,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('list_channels')
-  async handleListChannels(
-    @ConnectedSocket() client: AuthenticatedSocket,
-  ) {
+  async handleListChannels(@ConnectedSocket() client: AuthenticatedSocket) {
     try {
       const { userId, clearance_level } = client.data;
-      const channels = await this.chatService.listChannels(userId, clearance_level);
+      const channels = await this.chatService.listChannels(
+        userId,
+        clearance_level,
+      );
       return {
         success: true,
         channels,
@@ -168,7 +171,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to list channels',
+        error:
+          error instanceof Error ? error.message : 'Failed to list channels',
       };
     }
   }
@@ -180,7 +184,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     try {
       const userId = client.data.userId;
-      const payloadObj = typeof payload === 'string' ? JSON.parse(payload) : payload;
+      const payloadObj =
+        typeof payload === 'string' ? JSON.parse(payload) : payload;
 
       // Route to appropriate handler based on payload
       if (payloadObj.channelId) {
@@ -220,7 +225,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to send message',
+        error:
+          error instanceof Error ? error.message : 'Failed to send message',
       };
     }
   }
@@ -232,7 +238,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId;
 
-    const payloadObj = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    const payloadObj =
+      typeof payload === 'string' ? JSON.parse(payload) : payload;
     const conversationId = payloadObj.conversationId;
     const channelId = payloadObj.channelId;
     const isTyping = payloadObj.isTyping ?? false;
@@ -253,6 +260,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         error: 'Need conversationId or channelId',
       };
     }
+  }
+
+  /**
+   * Get list of all currently online user IDs (for presence support)
+   */
+  getOnlineUsers(): string[] {
+    return Array.from(this.userSockets.keys());
   }
 
   /**
