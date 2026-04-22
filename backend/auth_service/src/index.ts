@@ -8,7 +8,6 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import path from 'path';
-import passport from './config/passport';
 import session from 'express-session';
 import authRoutes from './routes/auth.routes';
 import { errorHandler } from './middleware/error.middleware';
@@ -106,15 +105,6 @@ const registerLimiter = rateLimit({
   skip: (req) => NODE_ENV === 'development',
 });
 
-const oauthLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 10,
-  message: 'Too many OAuth attempts, please try again later',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => NODE_ENV === 'development',
-});
-
 app.use(generalLimiter);
 
 const morganFormat = NODE_ENV === 'production' ? 'combined' : 'dev';
@@ -133,9 +123,6 @@ app.use(
     },
   })
 );
-
-app.use(passport.initialize());
-app.use(passport.session());
 
 app.get('/health', (req, res) => {
   res.json({

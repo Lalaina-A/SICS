@@ -363,51 +363,6 @@ class AuthController {
     }
   }
 
-  async googleCallback(req: Request, res: Response): Promise<void> {
-    const frontendUrl = process.env.FRONTEND_URL || 'https://localhost:8443';
-    
-    try {
-      const user = req.user as UserDTO | undefined;
-
-      if (!user) {
-        const errorUrl = new URL(`${frontendUrl}/login`);
-        errorUrl.searchParams.set('error', 'User not authenticated');
-        res.redirect(errorUrl.toString());
-        return;
-      }
-
-      const result = await authService.loginOAuthUser(user.id);
-
-      if (result.refreshToken) {
-        res.cookie('refreshToken', result.refreshToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'strict',
-          maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
-      }
-
-      if (result.requires2FA) {
-        const redirectUrl = new URL(`${frontendUrl}/auth/success`);
-        redirectUrl.searchParams.set('token', result.token);
-        redirectUrl.searchParams.set('requires2fa', '1');
-        res.redirect(redirectUrl.toString());
-        return;
-      }
-
-      // Redirect with access token only (refresh token is in cookie)
-      const redirectUrl = new URL(`${frontendUrl}/auth/success`);
-      redirectUrl.searchParams.set('token', result.token);
-      res.redirect(redirectUrl.toString());
-    } 
-    catch (error: any) 
-    {
-      const errorUrl = new URL(`${frontendUrl}/login`);
-      errorUrl.searchParams.set('error', error.message || 'Authentication failed');
-      res.redirect(errorUrl.toString());
-    }
-  }
-
   async logout(req: Request, res: Response<ApiResponse>): Promise<void> {
     try {
       const user = req.user as UserDTO | undefined;

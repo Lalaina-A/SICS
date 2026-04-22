@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import passport from '../config/passport';
 import authController from '../controllers/auth.controller';
 import { authenticate2FAToken, authenticateToken, requireRole } from '../middleware/auth.middleware';
 import { handleAvatarUpload } from '../middleware/upload.middleware';
@@ -24,13 +23,6 @@ const loginLimiter = rateLimit({
 
 const twoFALimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-const oauthLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
@@ -81,50 +73,6 @@ router.post(
 router.post(
   '/refresh',
   authController.refreshToken
-);
-
-// OAUTH ROUTES
-
-router.get(
-  '/google',
-  oauthLimiter,
-  passport.authenticate('google', {
-    scope: ['profile', 'email'],
-    session: false,
-    prompt: 'select_account',
-  })
-);
-
-router.get(
-  '/oauth/google',
-  oauthLimiter,
-  passport.authenticate('google', {
-    scope: ['profile', 'email'],
-    session: false,
-    prompt: 'select_account',
-  })
-);
-
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://localhost:8443';
-
-router.get(
-  '/google/callback',
-  oauthLimiter,
-  passport.authenticate('google', {
-    session: false,
-    failureRedirect: `${FRONTEND_URL}/login?error=failed`,
-  }),
-  authController.googleCallback
-);
-
-router.get(
-  '/oauth/google/callback',
-  oauthLimiter,
-  passport.authenticate('google', {
-    session: false,
-    failureRedirect: `${FRONTEND_URL}/login?error=failed`,
-  }),
-  authController.googleCallback
 );
 
 // PROTECTED ROUTES - AUTHENTICATION REQUIRED

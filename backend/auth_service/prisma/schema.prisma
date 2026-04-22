@@ -44,7 +44,6 @@ model User {
   updated_at            DateTime       @updatedAt
   
   // Relations
-  oauth_accounts        OAuthAccount[]
   refresh_tokens        RefreshToken[]
   email_verifications   EmailVerification[]
   login_attempts        LoginAttempt[]
@@ -55,21 +54,6 @@ model User {
   @@index([username])
   @@index([role])
   @@index([clearance_level])
-}
-
-// OAuth account linking - Connect external OAuth providers
-model OAuthAccount {
-  id                String  @id @default(uuid())
-  user_id           String
-  provider          String  // e.g., "GOOGLE", "GITHUB"
-  provider_user_id  String  // The ID from the external provider
-  created_at        DateTime @default(now())
-  
-  // Relations
-  user              User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@unique([provider, provider_user_id])
-  @@map("oauth_accounts")
 }
 
 // Refresh token storage - Secure token rotation and revocation

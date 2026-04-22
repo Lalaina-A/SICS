@@ -439,43 +439,6 @@ class AuthService {
     }
   }
 
-  async loginOAuthUser(userId: string): Promise<AuthResponse> {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new Error('User not found');
-    }
-
-    if (user.is_2fa_enabled) {
-      const twoFAToken = jwt.sign(
-        { userId: user.id, purpose: '2fa_verification' },
-        JWT_SECRET,
-        { expiresIn: '5m' }
-      );
-
-      return {
-        user: toUserDTO(user),
-        token: twoFAToken,
-        requires2FA: true,
-      };
-    }
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: { status: Status.ONLINE, email_verified: true },
-    });
-
-    const userDTO = toUserDTO(user);
-    const token = signAccessToken(userDTO);
-    const refreshToken = signRefreshToken(user.id);
-
-    await this.storeRefreshToken(user.id, refreshToken);
-
-    return { user: userDTO, token, refreshToken };
-  }
-
   async requestPasswordReset(email: string): Promise<{ message: string; resetToken: string }> {
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },

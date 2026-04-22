@@ -1,16 +1,6 @@
-FROM node:22-slim
+FROM node:22-bookworm
 
 WORKDIR /app
-
-# Install system dependencies required by Prisma and PostgreSQL
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    openssl \
-    libssl3 \
-    postgresql-client \
-    python3 \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
 
 # Copy package files
 COPY package*.json ./
@@ -38,4 +28,4 @@ RUN npm run prisma:generate
 EXPOSE 3000
 
 # Default command (can be overridden by docker-compose)
-CMD ["sh", "-c", "npm run prisma:generate && npm run dev"]
+CMD ["sh", "-c", "npm run db:prepare && npm run dev"]
