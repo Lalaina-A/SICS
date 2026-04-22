@@ -21,4 +21,4 @@ RUN npm run prisma:generate
 
 EXPOSE 3002
 
-CMD ["sh", "-c", "npm run prisma:generate && npm run start:dev"]
+CMD ["sh", "-c", "npm run db:prepare && npm run start:dev"]
