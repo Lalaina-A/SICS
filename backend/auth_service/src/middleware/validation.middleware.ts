@@ -61,6 +61,24 @@ export const schemas = {
       }),
   }),
 
+  adminCreateUser: Joi.object({
+    username: Joi.string()
+      .alphanum()
+      .min(3)
+      .max(30)
+      .required(),
+    email: Joi.string()
+      .email()
+      .required()
+      .lowercase(),
+    password: Joi.string()
+      .min(8)
+      .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/)
+      .required(),
+    role: Joi.string().valid('ADMIN', 'MANAGER', 'USER').optional(),
+    clearance_level: Joi.number().integer().min(1).max(4).optional(),
+  }),
+
   // User login validation (accepts email or username in `email` field)
   login: Joi.object({
     email: Joi.string()

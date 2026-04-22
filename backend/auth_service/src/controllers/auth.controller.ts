@@ -35,6 +35,16 @@ class AuthController {
   async register(req: Request, res: Response<ApiResponse<AuthResponse>>): Promise<void>
   {
     try {
+      const allowPublicRegistration = process.env.ALLOW_PUBLIC_REGISTRATION === 'true';
+
+      if (!allowPublicRegistration) {
+        res.status(403).json({
+          success: false,
+          message: 'Public registration is disabled. Contact an administrator to create your account.',
+        });
+        return;
+      }
+
       const { username, email, password } = req.body;
       const result = await authService.register({ username, email, password });
 
@@ -63,6 +73,43 @@ class AuthController {
       res.status(400).json({
         success: false,
         message: error.message || 'Registration failed',
+      });
+    }
+  }
+
+  async createUserByAdmin(req: Request, res: Response<ApiResponse<UserDTO>>): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const { username, email, password, role, clearance_level } = req.body;
+      const result = await authService.register({ username, email, password, role, clearance_level });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: 'ADMIN_USER_CREATE',
+          status: 'SUCCESS',
+          reason: `Created user ${result.user.email} with role ${result.user.role}`,
+        },
+      });
+
+      res.status(201).json({
+        success: true,
+        data: normalizeUserDto(result.user),
+        message: 'Employee account created successfully',
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to create employee account',
       });
     }
   }

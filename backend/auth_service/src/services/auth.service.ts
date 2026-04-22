@@ -44,7 +44,7 @@ function signAccessToken(user: UserDTO): string {
 }
 
 function signRefreshToken(userId: string): string {
-  return jwt.sign({ userId }, JWT_SECRET, {
+  return jwt.sign({ userId, jti: crypto.randomUUID() }, JWT_SECRET, {
     expiresIn: JWT_REFRESH_EXPIRES_IN,
   });
 }

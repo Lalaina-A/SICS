@@ -141,6 +141,14 @@ router.put(
   authController.updateUserRole
 );
 
+router.post(
+  '/admin/users',
+  authenticateToken,
+  requireRole(['ADMIN']),
+  validate(schemas.adminCreateUser),
+  authController.createUserByAdmin
+);
+
 router.delete(
   '/admin/users/:userId',
   authenticateToken,
