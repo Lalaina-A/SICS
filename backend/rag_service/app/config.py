@@ -2,6 +2,7 @@
 
 import os
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings
 
 
@@ -15,8 +16,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql+psycopg://sics_rag:secret@localhost:5432/sics_rag"
+        "DATABASE_URL", "postgresql+psycopg://sics_rag:secret@localhost:5432/sics_rag"
     )
     SQLALCHEMY_ECHO: bool = os.getenv("SQLALCHEMY_ECHO", "False").lower() == "true"
 
@@ -34,21 +34,15 @@ class Settings(BaseSettings):
     ADMIN_SERVICE_URL: str = os.getenv("ADMIN_SERVICE_URL", "http://localhost:8002")
     INTERNAL_SERVICE_TOKEN: str = os.getenv("INTERNAL_SERVICE_TOKEN", "internal-token")
 
-    # Google Gemini
-    GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
+    # Google Gemini — accept both GOOGLE_API_KEY and GEMINI_API_KEY
+    GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY", "")
 
     # Document Processing
     MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", 100))
-    ALLOWED_DOCUMENT_TYPES: str = os.getenv(
-        "ALLOWED_DOCUMENT_TYPES",
-        "pdf,docx,xlsx,pptx,txt,html"
-    )
+    ALLOWED_DOCUMENT_TYPES: str = os.getenv("ALLOWED_DOCUMENT_TYPES", "pdf,docx,xlsx,pptx,txt,html")
 
     # Embeddings
-    EMBEDDING_MODEL: str = os.getenv(
-        "EMBEDDING_MODEL",
-        "sentence-transformers/all-MiniLM-L6-v2"
-    )
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
     EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", 384))
 
     # Hybrid Search

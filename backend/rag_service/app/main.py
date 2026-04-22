@@ -2,17 +2,15 @@
 
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
+
 import structlog
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.database import engine, Base
-from app.routers import search
-from app.routers import rag
-from app.routers import documents
-from app.routers import analytics
+from app.database import Base, engine
+from app.routers import analytics, documents, rag, search
 
 # Configure structlog
 structlog.configure(
@@ -25,7 +23,7 @@ structlog.configure(
         structlog.processors.StackInfoRenderer(),
         structlog.processors.format_exc_info,
         structlog.processors.UnicodeDecoder(),
-        structlog.processors.JSONRenderer()
+        structlog.processors.JSONRenderer(),
     ],
     context_class=dict,
     logger_factory=structlog.stdlib.LoggerFactory(),
@@ -41,13 +39,23 @@ async def lifespan(app: FastAPI):
     """FastAPI lifespan events (startup/shutdown)"""
     # Startup
     logger.info("🚀 RAG Service starting up", port=settings.PORT)
-    
+
     # Create database tables
     Base.metadata.create_all(bind=engine)
     logger.info("✅ Database tables created/verified")
-    
+
+    # Ensure Qdrant collection exists
+    from app.services import VectorSearchService as _VS
+
+    _vs_init = _VS(settings.QDRANT_URL, settings.QDRANT_API_KEY, settings.EMBEDDING_DIMENSION)
+    try:
+        _vs_init.ensure_collection("documents")
+        logger.info("✅ Qdrant collection 'documents' ready")
+    except Exception as _e:
+        logger.warning(f"⚠️ Could not ensure Qdrant collection (Qdrant may not be ready yet): {_e}")
+
     yield
-    
+
     # Shutdown
     logger.info("📴 RAG Service shutting down")
 
@@ -59,7 +67,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
     docs_url="/docs",
-    openapi_url="/openapi.json"
+    openapi_url="/openapi.json",
 )
 
 # CORS Middleware
@@ -86,7 +94,7 @@ async def root():
         "service": "SICS RAG Service",
         "version": "0.1.0",
         "docs": "/docs",
-        "openapi": "/openapi.json"
+        "openapi": "/openapi.json",
     }
 
 
@@ -102,17 +110,10 @@ app.include_router(analytics.router, prefix="/api/rag")
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler"""
     logger.error("Unhandled exception", exc_info=exc, path=request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error"}
-    )
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "app.main:app",
-        host=settings.HOST,
-        port=settings.PORT,
-        reload=settings.DEBUG
-    )
+
+    uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, reload=settings.DEBUG)

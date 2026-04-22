@@ -1,12 +1,13 @@
 """Embedding and vector search service"""
 
 import logging
-from typing import List, Optional
-from sentence_transformers import SentenceTransformer
-from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct
-import numpy as np
 import uuid
+from typing import List, Optional
+
+import numpy as np
+from qdrant_client import QdrantClient
+from qdrant_client.models import Distance, PointStruct, VectorParams
+from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ class EmbeddingService:
         if self._model is None:
             try:
                 from sentence_transformers import SentenceTransformer
+
                 self._model = SentenceTransformer(self.model_name)
                 logger.info(f"✅ Embedding model loaded: {self.model_name}")
             except Exception as e:
@@ -69,6 +71,7 @@ class VectorSearchService:
         if self._client is None:
             try:
                 from qdrant_client import QdrantClient
+
                 self._client = QdrantClient(url=self.qdrant_url, api_key=self.api_key)
                 logger.info(f"✅ Connected to Qdrant at {self.qdrant_url}")
             except Exception as e:
@@ -83,13 +86,10 @@ class VectorSearchService:
             if collection_name in [c.name for c in collections.collections]:
                 logger.info(f"✓ Collection '{collection_name}' exists")
                 return
-            
+
             self.client.create_collection(
                 collection_name=collection_name,
-                vectors_config=VectorParams(
-                    size=self.embedding_dim,
-                    distance=Distance.COSINE
-                )
+                vectors_config=VectorParams(size=self.embedding_dim, distance=Distance.COSINE),
             )
             logger.info(f"✅ Created collection '{collection_name}'")
         except Exception as e:
@@ -101,19 +101,16 @@ class VectorSearchService:
         chunk_id: str,
         embedding: List[float],
         metadata: dict,
-        collection_name: str = "documents"
+        collection_name: str = "documents",
     ):
         """Index a single chunk"""
         try:
             point = PointStruct(
                 id=int(uuid.uuid4().int % (2**63)),  # Convert to int
                 vector=embedding,
-                payload=metadata
+                payload=metadata,
             )
-            self.client.upsert(
-                collection_name=collection_name,
-                points=[point]
-            )
+            self.client.upsert(collection_name=collection_name, points=[point])
             logger.debug(f"✓ Indexed chunk: {chunk_id}")
         except Exception as e:
             logger.error(f"Failed to index chunk {chunk_id}: {e}")
@@ -124,7 +121,7 @@ class VectorSearchService:
         query_embedding: List[float],
         limit: int = 10,
         collection_name: str = "documents",
-        min_score: float = 0.0
+        min_score: float = 0.0,
     ) -> List[dict]:
         """Search for similar vectors"""
         try:
@@ -132,19 +129,38 @@ class VectorSearchService:
                 collection_name=collection_name,
                 query_vector=query_embedding,
                 limit=limit,
-                score_threshold=min_score
+                score_threshold=min_score,
             )
-            
+
             return [
                 {
                     "chunk_id": r.payload.get("chunk_id"),
                     "document_id": r.payload.get("document_id"),
-                    "content": r.payload.get("content"),
+                    "filename": r.payload.get("filename", "Unknown"),
+                    "content": r.payload.get("content", ""),
+                    "clearance_level": r.payload.get("clearance_level", 1),
+                    "chunk_index": r.payload.get("chunk_index", 0),
                     "score": r.score,
-                    "chunk_index": r.payload.get("chunk_index"),
                 }
                 for r in results
             ]
         except Exception as e:
             logger.error(f"Search failed: {e}")
             raise
+
+    def delete_by_document(self, document_id: str, collection_name: str = "documents") -> int:
+        """Delete all Qdrant points for a given document_id. Returns count deleted."""
+        from qdrant_client.models import FieldCondition, Filter, MatchValue
+
+        try:
+            self.client.delete(
+                collection_name=collection_name,
+                points_selector=Filter(
+                    must=[FieldCondition(key="document_id", match=MatchValue(value=document_id))]
+                ),
+            )
+            logger.info(f"✓ Deleted Qdrant vectors for document {document_id}")
+            return 1
+        except Exception as e:
+            logger.error(f"Failed to delete vectors for document {document_id}: {e}")
+            return 0

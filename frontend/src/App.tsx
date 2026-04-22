@@ -33,6 +33,8 @@ import Dashboard from "./pages/Dashboard";
 import ChatPage from "./pages/ChatPage";
 import RAGChat from "./pages/RAGChat";
 import DocumentUpload from "./pages/DocumentUpload";
+import DocumentManager from "./pages/DocumentManager";
+import UserManagement from "./pages/UserManagement";
 import GapAnalysis from "./pages/GapAnalysis";
 import AdminDashboard from "./pages/AdminDashboard";
 import ProfilePage from "./pages/ProfilePage";
@@ -444,6 +446,14 @@ function AppContent({
               }
             />
             <Route
+              path="/manage-documents"
+              element={
+                <ProtectedRoute>
+                  <DocumentManager />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/totp-setup"
               element={
                 <ProtectedRoute>
@@ -490,6 +500,14 @@ function AppContent({
               element={
                 <ProtectedRoute requiredRole={["ADMIN", "MANAGER"]}>
                   <FeedbackViewer />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <ProtectedRoute requiredRole={["ADMIN"]}>
+                  <UserManagement />
                 </ProtectedRoute>
               }
             />

@@ -1,233 +1,600 @@
-import { Box, TextField, Button, Stack, Typography, CircularProgress, useTheme, Card, Chip } from '@mui/material'
-import { useState, useEffect, useRef } from 'react'
-import ChatBubbleIcon from '@mui/icons-material/ChatBubble'
-import SendIcon from '@mui/icons-material/Send'
-import SmartToyIcon from '@mui/icons-material/SmartToy'
-import api from '../api/client'
-import { useAuthStore } from '../store/authStore'
-
-interface Source {
-  filename: string
-  page?: number
-}
+import {
+  Box,
+  TextField,
+  Button,
+  Stack,
+  Typography,
+  CircularProgress,
+  useTheme,
+  Card,
+  Chip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemText,
+  Snackbar,
+  Alert,
+  Tooltip,
+} from "@mui/material";
+import { useState, useEffect, useRef } from "react";
+import ChatBubbleIcon from "@mui/icons-material/ChatBubble";
+import SendIcon from "@mui/icons-material/Send";
+import SmartToyIcon from "@mui/icons-material/SmartToy";
+import IosShareIcon from "@mui/icons-material/IosShare";
+import api from "../api/client";
+import { useAuthStore } from "../store/authStore";
 
 interface Message {
-  id?: string
-  role: 'user' | 'assistant'
-  content: string
-  timestamp?: string
-  sources?: Source[]
-  confidence?: number
+  id?: string;
+  role: "user" | "assistant";
+  content: string;
+  streaming?: boolean;
+  sources?: Array<{ chunk_id?: string; filename: string; score?: number }>;
+  confidence?: number;
+  query?: string;
+}
+
+interface Channel {
+  id: string;
+  name: string;
+  clearance_required: number;
 }
 
 const RAGChat = () => {
-  const theme = useTheme()
-  const { user } = useAuthStore()
+  const theme = useTheme();
+  const { user } = useAuthStore();
+
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: 'Hello! Ask me anything about your documents.' },
-  ])
-  const [inputValue, setInputValue] = useState('')
-  const [loading, setLoading] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+    {
+      role: "assistant",
+      content: "Hello! Ask me anything about your documents.",
+    },
+  ]);
+  const [inputValue, setInputValue] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(
+    null,
+  );
+
+  // Share / citation state
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [sharingMessage, setSharingMessage] = useState<Message | null>(null);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(false);
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(
+    null,
+  );
+  const [sharing, setSharing] = useState(false);
+  const [shareSnackbar, setShareSnackbar] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+    scrollToBottom();
+  }, [messages]);
+
+  // ─── Streaming send ────────────────────────────────────────────────────────
 
   const handleSendMessage = async () => {
-    if (!inputValue.trim()) return
+    if (!inputValue.trim() || loading) return;
 
-    const userMessage: Message = { role: 'user', content: inputValue }
-    setMessages((prev) => [...prev, userMessage])
-    setInputValue('')
-    setLoading(true)
+    const query = inputValue.trim();
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: query },
+      { role: "assistant", content: "", streaming: true, query },
+    ]);
+    setInputValue("");
+    setLoading(true);
+
+    const token = localStorage.getItem("access_token");
 
     try {
-      const response = await api.post('/rag/generate', {
-        query: inputValue,
-        user_id: user?.id,
-        user_clearance: user?.clearance_level ?? 1,
-        include_sources: true,
-      })
-      const assistantMessage: Message = {
-        role: 'assistant',
-        content: response.data.answer,
-        sources: response.data.sources,
-        confidence: response.data.confidence_score,
+      const response = await fetch("/api/rag/stream", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          query,
+          user_id: user?.id,
+          user_clearance: user?.clearance_level ?? 1,
+          include_sources: true,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
       }
-      setMessages((prev) => [...prev, assistantMessage])
-    } catch (error: any) {
-      const errorMessage: Message = {
-        role: 'assistant',
-        content: 'Sorry, I encountered an error. Please try again.',
+
+      if (!response.body) {
+        throw new Error("No response body received");
       }
-      setMessages((prev) => [...prev, errorMessage])
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          try {
+            const event = JSON.parse(trimmed);
+
+            if (event.type === "sources") {
+              setMessages((prev) => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant" && last.streaming) {
+                  next[next.length - 1] = { ...last, sources: event.data };
+                }
+                return next;
+              });
+            } else if (event.type === "content") {
+              setMessages((prev) => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant" && last.streaming) {
+                  next[next.length - 1] = {
+                    ...last,
+                    content: last.content + (event.data as string),
+                  };
+                }
+                return next;
+              });
+            } else if (event.type === "complete") {
+              setMessages((prev) => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant" && last.streaming) {
+                  next[next.length - 1] = {
+                    ...last,
+                    streaming: false,
+                    confidence: event.data?.confidence,
+                  };
+                }
+                return next;
+              });
+            }
+          } catch {
+            console.warn("Failed to parse NDJSON line:", trimmed);
+          }
+        }
+      }
+
+      // Guarantee streaming flag is cleared when body ends
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant" && last.streaming) {
+          next[next.length - 1] = { ...last, streaming: false };
+        }
+        return next;
+      });
+    } catch {
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === "assistant") {
+          next[next.length - 1] = {
+            ...last,
+            content: "Sorry, I encountered an error. Please try again.",
+            streaming: false,
+          };
+        } else {
+          next.push({
+            role: "assistant",
+            content: "Sorry, I encountered an error. Please try again.",
+          });
+        }
+        return next;
+      });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
+
+  // ─── Citation / share ──────────────────────────────────────────────────────
+
+  const handleShareClick = async (msg: Message) => {
+    setSharingMessage(msg);
+    setSelectedChannelId(null);
+    setShareError(null);
+    setChannels([]);
+    setShareDialogOpen(true);
+    setChannelsLoading(true);
+
+    try {
+      const response = await api.get("/social/chat/channels");
+      setChannels(response.data);
+    } catch {
+      setShareError("Failed to load channels. Please try again.");
+    } finally {
+      setChannelsLoading(false);
+    }
+  };
+
+  const handleShareConfirm = async () => {
+    if (!selectedChannelId || !sharingMessage) return;
+
+    setSharing(true);
+    setShareError(null);
+
+    try {
+      await api.post(`/social/chat/channels/${selectedChannelId}/messages`, {
+        content: "RAG Answer shared from SICS Intelligence",
+        type: "CITATION",
+        citation_data: {
+          query: sharingMessage.query ?? "",
+          answer: sharingMessage.content,
+          confidence: sharingMessage.confidence,
+          sources: sharingMessage.sources ?? [],
+        },
+      });
+
+      const channel = channels.find((c) => c.id === selectedChannelId);
+      setShareSnackbar(`Answer shared to #${channel?.name ?? "channel"}`);
+      setShareDialogOpen(false);
+      setSharingMessage(null);
+      setSelectedChannelId(null);
+    } catch (err: any) {
+      setShareError(
+        err?.response?.data?.message ?? "Failed to share. Please try again.",
+      );
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleShareDialogClose = () => {
+    if (sharing) return;
+    setShareDialogOpen(false);
+    setSharingMessage(null);
+    setSelectedChannelId(null);
+    setShareError(null);
+  };
+
+  // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', height: '100%', minHeight: '100vh', position: 'relative' }}>
+    <Box
+      sx={{
+        p: 3,
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: "100vh",
+        position: "relative",
+      }}
+    >
       {/* Gradient background accent */}
       <Box
         sx={{
-          position: 'absolute',
+          position: "absolute",
           top: -200,
           right: -200,
           width: 600,
           height: 600,
-          borderRadius: '50%',
-          background: theme.palette.mode === 'dark'
-            ? 'radial-gradient(circle, rgba(208, 188, 255, 0.05) 0%, transparent 70%)'
-            : 'radial-gradient(circle, rgba(103, 80, 164, 0.05) 0%, transparent 70%)',
-          pointerEvents: 'none',
+          borderRadius: "50%",
+          background:
+            theme.palette.mode === "dark"
+              ? "radial-gradient(circle, rgba(208, 188, 255, 0.05) 0%, transparent 70%)"
+              : "radial-gradient(circle, rgba(103, 80, 164, 0.05) 0%, transparent 70%)",
+          pointerEvents: "none",
         }}
       />
 
-      <Box sx={{ mb: 4, position: 'relative', zIndex: 1 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-          <Box sx={{
-            width: 56,
-            height: 56,
-            borderRadius: '16px',
-            backgroundColor: theme.palette.primary.main,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            boxShadow: theme.palette.mode === 'dark'
-              ? '0 4px 16px rgba(208, 188, 255, 0.2)'
-              : '0 4px 16px rgba(103, 80, 164, 0.2)',
-          }}>
+      {/* Header */}
+      <Box sx={{ mb: 4, position: "relative", zIndex: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+          <Box
+            sx={{
+              width: 56,
+              height: 56,
+              borderRadius: "16px",
+              backgroundColor: theme.palette.primary.main,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "white",
+              boxShadow:
+                theme.palette.mode === "dark"
+                  ? "0 4px 16px rgba(208, 188, 255, 0.2)"
+                  : "0 4px 16px rgba(103, 80, 164, 0.2)",
+            }}
+          >
             <SmartToyIcon sx={{ fontSize: 28 }} />
           </Box>
           <Box>
-            <Typography variant="h5" fontWeight="700" sx={{ color: theme.palette.text.primary, letterSpacing: '-0.5px' }}>
+            <Typography
+              variant="h5"
+              fontWeight="700"
+              sx={{
+                color: theme.palette.text.primary,
+                letterSpacing: "-0.5px",
+              }}
+            >
               RAG Chat
             </Typography>
-            <Typography variant="body2" sx={{ color: theme.palette.text.secondary, fontWeight: 500 }}>
+            <Typography
+              variant="body2"
+              sx={{ color: theme.palette.text.secondary, fontWeight: 500 }}
+            >
               Ask questions about your uploaded documents
             </Typography>
           </Box>
         </Box>
       </Box>
 
-      <Card sx={{ flex: 1, display: 'flex', flexDirection: 'column', mb: 2, borderRadius: '24px', position: 'relative', zIndex: 1, overflow: 'hidden', border: `1px solid ${theme.palette.divider}` }}>
-        <Box sx={{
+      {/* Chat card */}
+      <Card
+        sx={{
           flex: 1,
-          overflow: 'auto',
-          p: 3,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
-          backgroundColor: theme.palette.background.default,
-        }}>
+          display: "flex",
+          flexDirection: "column",
+          mb: 2,
+          borderRadius: "24px",
+          position: "relative",
+          zIndex: 1,
+          overflow: "hidden",
+          border: `1px solid ${theme.palette.divider}`,
+        }}
+      >
+        {/* Message list */}
+        <Box
+          sx={{
+            flex: 1,
+            overflow: "auto",
+            p: 3,
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+            backgroundColor: theme.palette.background.default,
+          }}
+        >
           {messages.length === 0 ? (
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center' }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: "100%",
+                textAlign: "center",
+              }}
+            >
               <Box>
-                <ChatBubbleIcon sx={{ fontSize: 48, color: theme.palette.text.secondary, opacity: 0.3, mb: 2 }} />
-                <Typography color="textSecondary" sx={{ fontStyle: 'italic' }}>
+                <ChatBubbleIcon
+                  sx={{
+                    fontSize: 48,
+                    color: theme.palette.text.secondary,
+                    opacity: 0.3,
+                    mb: 2,
+                  }}
+                />
+                <Typography color="textSecondary" sx={{ fontStyle: "italic" }}>
                   Start a conversation by asking about your documents
                 </Typography>
               </Box>
             </Box>
           ) : (
-            messages.map((msg, index) => (
-              <Box
-                key={index}
-                sx={{
-                  display: 'flex',
-                  justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                  animation: `slideIn 0.3s cubic-bezier(0.2, 0, 0, 1)`,
-                  '@keyframes slideIn': {
-                    from: { opacity: 0, transform: 'translateY(10px)' },
-                    to: { opacity: 1, transform: 'translateY(0)' },
-                  },
-                }}
-              >
-                <Card sx={{
-                  p: 2,
-                  maxWidth: '70%',
-                  backgroundColor: msg.role === 'user'
-                    ? theme.palette.primary.light
-                    : theme.palette.background.paper,
-                  borderRadius: '20px',
-                  boxShadow: 'none',
-                  border: `1px solid ${msg.role === 'user' ? 'transparent' : theme.palette.divider}`,
-                  transition: 'all 0.3s cubic-bezier(0.2, 0, 0, 1)',
-                }}>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: msg.role === 'user' ? theme.palette.primary.dark : theme.palette.text.primary,
-                      fontWeight: 500,
-                    }}
-                  >
-                    {msg.content}
-                  </Typography>
-                  {msg.role === 'assistant' && msg.confidence !== undefined && (
-                    <Typography
-                      variant="caption"
-                      sx={{ display: 'block', mt: 0.75, color: theme.palette.text.secondary, fontWeight: 500 }}
-                    >
-                      Confidence: {Math.round(msg.confidence * 100)}%
-                    </Typography>
-                  )}
-                  {msg.role === 'assistant' && msg.sources && msg.sources.length > 0 && (
-                    <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                      {msg.sources.map((source, i) => (
+            messages.map((msg, index) => {
+              const isAssistant = msg.role === "assistant";
+              const isCompleted = isAssistant && !msg.streaming;
+              const isHovered = hoveredMessageIndex === index;
+
+              // Truncate filename to 24 chars for source chips
+              const sourceChips =
+                isAssistant && msg.sources && msg.sources.length > 0
+                  ? msg.sources.map((source, i) => {
+                      const name =
+                        source.filename.length > 24
+                          ? `${source.filename.slice(0, 24)}…`
+                          : source.filename;
+                      const label =
+                        source.score != null
+                          ? `${name} · ${(source.score * 100).toFixed(0)}%`
+                          : name;
+                      return (
                         <Chip
-                          key={i}
-                          label={source.page != null ? `${source.filename} · p.${source.page}` : source.filename}
+                          key={source.chunk_id ?? i}
+                          label={label}
                           size="small"
                           variant="outlined"
-                          sx={{ fontSize: '0.68rem', height: 20, borderRadius: '6px' }}
+                          sx={{
+                            fontSize: "0.68rem",
+                            height: 20,
+                            borderRadius: "6px",
+                          }}
                         />
-                      ))}
-                    </Box>
-                  )}
-                </Card>
-              </Box>
-            ))
-          )}
-          {loading && (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: 1 }}>
-              <CircularProgress size={24} />
-              <Typography variant="body2" color="textSecondary">
-                Thinking...
-              </Typography>
-            </Box>
+                      );
+                    })
+                  : null;
+
+              return (
+                <Box
+                  key={index}
+                  onMouseEnter={() => setHoveredMessageIndex(index)}
+                  onMouseLeave={() => setHoveredMessageIndex(null)}
+                  sx={{
+                    display: "flex",
+                    justifyContent:
+                      msg.role === "user" ? "flex-end" : "flex-start",
+                    animation: `slideIn 0.3s cubic-bezier(0.2, 0, 0, 1)`,
+                    "@keyframes slideIn": {
+                      from: { opacity: 0, transform: "translateY(10px)" },
+                      to: { opacity: 1, transform: "translateY(0)" },
+                    },
+                  }}
+                >
+                  <Card
+                    sx={{
+                      p: 2,
+                      maxWidth: "70%",
+                      backgroundColor:
+                        msg.role === "user"
+                          ? theme.palette.primary.light
+                          : theme.palette.background.paper,
+                      borderRadius: "20px",
+                      boxShadow: "none",
+                      border: `1px solid ${
+                        msg.role === "user"
+                          ? "transparent"
+                          : theme.palette.divider
+                      }`,
+                      transition: "all 0.3s cubic-bezier(0.2, 0, 0, 1)",
+                      position: "relative",
+                    }}
+                  >
+                    {/* Message content */}
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color:
+                          msg.role === "user"
+                            ? theme.palette.primary.dark
+                            : theme.palette.text.primary,
+                        fontWeight: 500,
+                        // Reserve a bit of right padding when share icon is visible
+                        pr: isCompleted ? "28px" : 0,
+                      }}
+                    >
+                      {msg.content}
+                      {msg.streaming && (
+                        <Box
+                          component="span"
+                          sx={{
+                            display: "inline-block",
+                            ml: "1px",
+                            "@keyframes ragCursorBlink": {
+                              "0%, 100%": { opacity: 1 },
+                              "50%": { opacity: 0 },
+                            },
+                            animation: "ragCursorBlink 1s step-end infinite",
+                          }}
+                        >
+                          ▋
+                        </Box>
+                      )}
+                    </Typography>
+
+                    {/* Confidence */}
+                    {isAssistant && msg.confidence !== undefined && (
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          display: "block",
+                          mt: 0.75,
+                          color: theme.palette.text.secondary,
+                          fontWeight: 500,
+                        }}
+                      >
+                        Confidence: {(msg.confidence * 100).toFixed(0)}%
+                      </Typography>
+                    )}
+
+                    {/* Source chips */}
+                    {sourceChips && (
+                      <Box
+                        sx={{
+                          mt: 1,
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 0.5,
+                        }}
+                      >
+                        {sourceChips}
+                      </Box>
+                    )}
+
+                    {/* Share button — appears on hover for completed assistant messages */}
+                    {isCompleted && (
+                      <Tooltip title="Share to Channel" placement="top">
+                        <IconButton
+                          size="small"
+                          onClick={() => handleShareClick(msg)}
+                          sx={{
+                            position: "absolute",
+                            top: 6,
+                            right: 6,
+                            opacity: isHovered ? 1 : 0,
+                            transition: "opacity 0.2s ease",
+                            color: theme.palette.text.secondary,
+                            p: "4px",
+                            "&:hover": {
+                              color: theme.palette.primary.main,
+                              backgroundColor:
+                                theme.palette.mode === "dark"
+                                  ? "rgba(208,188,255,0.08)"
+                                  : "rgba(103,80,164,0.08)",
+                            },
+                          }}
+                        >
+                          <IosShareIcon sx={{ fontSize: 15 }} />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Card>
+                </Box>
+              );
+            })
           )}
           <div ref={messagesEndRef} />
         </Box>
 
-        <Box sx={{ p: 2.5, borderTop: `1px solid ${theme.palette.divider}`, backgroundColor: theme.palette.background.paper }}>
+        {/* Input area */}
+        <Box
+          sx={{
+            p: 2.5,
+            borderTop: `1px solid ${theme.palette.divider}`,
+            backgroundColor: theme.palette.background.paper,
+          }}
+        >
           <Stack direction="row" spacing={1}>
             <TextField
               fullWidth
               placeholder="Ask a question..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
+              onKeyPress={(e) =>
+                e.key === "Enter" && !e.shiftKey && handleSendMessage()
+              }
               disabled={loading}
               sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: '100px',
-                  transition: 'all 0.3s cubic-bezier(0.2, 0, 0, 1)',
-                  '&:hover': {
-                    boxShadow: theme.palette.mode === 'dark'
-                      ? '0 4px 12px rgba(0,0,0,0.2)'
-                      : '0 4px 12px rgba(103,80,164,0.1)',
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: "100px",
+                  transition: "all 0.3s cubic-bezier(0.2, 0, 0, 1)",
+                  "&:hover": {
+                    boxShadow:
+                      theme.palette.mode === "dark"
+                        ? "0 4px 12px rgba(0,0,0,0.2)"
+                        : "0 4px 12px rgba(103,80,164,0.1)",
                   },
-                  '&.Mui-focused': {
-                    boxShadow: theme.palette.mode === 'dark'
-                      ? '0 8px 24px rgba(208,188,255,0.2)'
-                      : '0 8px 24px rgba(103,80,164,0.2)',
+                  "&.Mui-focused": {
+                    boxShadow:
+                      theme.palette.mode === "dark"
+                        ? "0 8px 24px rgba(208,188,255,0.2)"
+                        : "0 8px 24px rgba(103,80,164,0.2)",
                   },
                 },
               }}
@@ -239,7 +606,7 @@ const RAGChat = () => {
               onClick={handleSendMessage}
               disabled={loading || !inputValue.trim()}
               sx={{
-                borderRadius: '100px',
+                borderRadius: "100px",
                 minWidth: 44,
                 height: 44,
                 px: 2,
@@ -250,8 +617,122 @@ const RAGChat = () => {
           </Stack>
         </Box>
       </Card>
-    </Box>
-  )
-}
 
-export default RAGChat
+      {/* ── Share to Channel dialog ─────────────────────────────────────────── */}
+      <Dialog
+        open={shareDialogOpen}
+        onClose={handleShareDialogClose}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: "20px" } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
+          Share to Channel
+        </DialogTitle>
+
+        <DialogContent sx={{ pt: 1 }}>
+          {shareError && (
+            <Alert severity="error" sx={{ mb: 2, borderRadius: "10px" }}>
+              {shareError}
+            </Alert>
+          )}
+
+          {channelsLoading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress size={28} />
+            </Box>
+          ) : channels.length === 0 && !shareError ? (
+            <Typography
+              variant="body2"
+              color="textSecondary"
+              sx={{ textAlign: "center", py: 3 }}
+            >
+              No channels available.
+            </Typography>
+          ) : (
+            <List disablePadding>
+              {channels.map((channel) => (
+                <ListItem key={channel.id} disablePadding sx={{ mb: 0.5 }}>
+                  <ListItemButton
+                    selected={selectedChannelId === channel.id}
+                    onClick={() => setSelectedChannelId(channel.id)}
+                    sx={{
+                      borderRadius: "10px",
+                      "&.Mui-selected": {
+                        backgroundColor:
+                          theme.palette.mode === "dark"
+                            ? "rgba(208,188,255,0.12)"
+                            : "rgba(103,80,164,0.10)",
+                        "&:hover": {
+                          backgroundColor:
+                            theme.palette.mode === "dark"
+                              ? "rgba(208,188,255,0.18)"
+                              : "rgba(103,80,164,0.16)",
+                        },
+                      },
+                    }}
+                  >
+                    <ListItemText
+                      primary={`#${channel.name}`}
+                      primaryTypographyProps={{
+                        fontWeight: 500,
+                        variant: "body2",
+                      }}
+                    />
+                    <Chip
+                      label={`L${channel.clearance_required}`}
+                      size="small"
+                      sx={{
+                        ml: 1,
+                        height: 20,
+                        fontSize: "0.68rem",
+                        borderRadius: "6px",
+                        fontWeight: 600,
+                      }}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+          <Button
+            onClick={handleShareDialogClose}
+            disabled={sharing}
+            sx={{ borderRadius: "100px" }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleShareConfirm}
+            disabled={!selectedChannelId || sharing}
+            sx={{ borderRadius: "100px", minWidth: 90 }}
+          >
+            {sharing ? <CircularProgress size={18} color="inherit" /> : "Share"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Success snackbar ───────────────────────────────────────────────── */}
+      <Snackbar
+        open={!!shareSnackbar}
+        autoHideDuration={4000}
+        onClose={() => setShareSnackbar(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          severity="success"
+          onClose={() => setShareSnackbar(null)}
+          sx={{ borderRadius: "12px", fontWeight: 500 }}
+        >
+          {shareSnackbar}
+        </Alert>
+      </Snackbar>
+    </Box>
+  );
+};
+
+export default RAGChat;

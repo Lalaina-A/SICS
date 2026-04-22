@@ -48,6 +48,42 @@ export class ChatController {
     return this.chatService.getUserConversations(user.userId);
   }
 
+  @Post('conversations')
+  async createConversation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { participantIds: string[] },
+  ) {
+    // Always ensure the requesting user is a participant
+    const ids: string[] = Array.isArray(body?.participantIds)
+      ? body.participantIds
+      : [];
+    if (!ids.includes(user.userId)) {
+      ids.push(user.userId);
+    }
+    try {
+      // Return existing conversation if one already exists between these two users
+      const existing = await this.chatService.getUserConversations(user.userId);
+      const found = existing.find(
+        (conv) =>
+          conv.participants.length === ids.length &&
+          ids.every((id) =>
+            conv.participants.some((p: any) => p.userId === id),
+          ),
+      );
+      if (found) {
+        return found;
+      }
+      return await this.chatService.createConversation(ids);
+    } catch (error) {
+      throw new HttpException(
+        error instanceof Error
+          ? error.message
+          : 'Failed to create conversation',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   @Get(':conversationId/messages')
   @SkipThrottle()
   getMessages(
