@@ -15,15 +15,25 @@ class EmbeddingService:
     """Service for generating text embeddings"""
 
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
-        """Initialize embedding model"""
-        try:
-            self.model = SentenceTransformer(model_name)
-            self.model_name = model_name
-            self.embedding_dim = self.model.get_sentence_embedding_dimension()
-            logger.info(f"✅ Embedding model loaded: {model_name}")
-        except Exception as e:
-            logger.error(f"Failed to load embedding model: {e}")
-            raise
+        """Initialize embedding model lazily"""
+        self.model_name = model_name
+        self._model = None
+
+    @property
+    def model(self):
+        if self._model is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+                self._model = SentenceTransformer(self.model_name)
+                logger.info(f"✅ Embedding model loaded: {self.model_name}")
+            except Exception as e:
+                logger.error(f"Failed to load embedding model: {e}")
+                raise
+        return self._model
+
+    @property
+    def embedding_dim(self) -> int:
+        return self.model.get_sentence_embedding_dimension()
 
     def embed(self, text: str) -> List[float]:
         """Generate embedding for text"""
@@ -48,14 +58,23 @@ class VectorSearchService:
     """Service for vector search using Qdrant"""
 
     def __init__(self, qdrant_url: str, api_key: str, embedding_dim: int = 384):
-        """Initialize Qdrant client"""
-        try:
-            self.client = QdrantClient(url=qdrant_url, api_key=api_key)
-            self.embedding_dim = embedding_dim
-            logger.info(f"✅ Connected to Qdrant at {qdrant_url}")
-        except Exception as e:
-            logger.error(f"Failed to connect to Qdrant: {e}")
-            raise
+        """Initialize Qdrant client lazily"""
+        self.qdrant_url = qdrant_url
+        self.api_key = api_key
+        self.embedding_dim = embedding_dim
+        self._client = None
+
+    @property
+    def client(self):
+        if self._client is None:
+            try:
+                from qdrant_client import QdrantClient
+                self._client = QdrantClient(url=self.qdrant_url, api_key=self.api_key)
+                logger.info(f"✅ Connected to Qdrant at {self.qdrant_url}")
+            except Exception as e:
+                logger.error(f"Failed to connect to Qdrant: {e}")
+                raise
+        return self._client
 
     def ensure_collection(self, collection_name: str = "documents"):
         """Ensure collection exists, create if not"""

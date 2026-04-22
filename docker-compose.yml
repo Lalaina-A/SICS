@@ -149,7 +149,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: [ "CMD-SHELL", "curl -fsS http://localhost:8001/docs/ || exit 1" ]
+      test: [ "CMD-SHELL", "curl -fsS http://127.0.0.1:8001/docs/ || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -176,7 +176,7 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: [ "CMD-SHELL", "curl -fsS http://localhost:8002/health/ || exit 1" ]
+      test: [ "CMD-SHELL", "curl -fsS http://127.0.0.1:8002/health/ || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 10

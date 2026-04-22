@@ -1,4 +1,4 @@
-import { Box, TextField, Button, Stack, Typography, useTheme, Card, Avatar, List, ListItem, ListItemAvatar, ListItemText, InputAdornment, ListItemButton, Badge, Tabs, Tab, IconButton, Tooltip } from '@mui/material'
+import { Box, TextField, Button, Stack, Typography, useTheme, Card, Avatar, List, ListItem, ListItemAvatar, ListItemText, InputAdornment, ListItemButton, Badge, Tabs, Tab } from '@mui/material'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ChatIcon from '@mui/icons-material/Chat'
@@ -136,7 +136,7 @@ const ChatPage = () => {
           />
         </Box>
 
-        <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)} variant="fullWidth" sx={{ borderBottom: `1px solid ${theme.palette.divider}`, minHeight: 48 }}>
+        <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)} variant="fullWidth" sx={{ borderBottom: `1px solid ${theme.palette.divider}`, minHeight: 48 }}>
           <Tab icon={<PersonIcon sx={{ mb: '0 !important' }} />} iconPosition="start" label="DMs" sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
           <Tab icon={<GroupIcon sx={{ mb: '0 !important' }} />} iconPosition="start" label="Channels" sx={{ textTransform: 'none', fontWeight: 600, minHeight: 48 }} />
         </Tabs>

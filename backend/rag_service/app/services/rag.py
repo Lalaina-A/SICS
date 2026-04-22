@@ -1,9 +1,7 @@
 """RAG (Retrieval-Augmented Generation) service"""
 
 import logging
-import json
 from typing import List, Optional, Tuple
-import google.generativeai as genai
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -15,13 +13,23 @@ class RAGService:
 
     def __init__(self):
         """Initialize RAG service with Gemini API"""
-        if settings.GOOGLE_API_KEY:
-            genai.configure(api_key=settings.GOOGLE_API_KEY)
-            self.model = genai.GenerativeModel("gemini-pro")
-            logger.info("✅ RAG Service initialized with Gemini Pro")
-        else:
-            logger.warning("⚠️ GOOGLE_API_KEY not configured, LLM generation disabled")
-            self.model = None
+        self._model = None
+        self._genai = None
+        self._initialized = False
+
+    @property
+    def model(self):
+        if not self._initialized:
+            import google.generativeai as genai
+            self._genai = genai
+            if settings.GOOGLE_API_KEY:
+                genai.configure(api_key=settings.GOOGLE_API_KEY)
+                self._model = genai.GenerativeModel("gemini-pro")
+                logger.info("✅ RAG Service initialized with Gemini Pro")
+            else:
+                logger.warning("⚠️ GOOGLE_API_KEY not configured, LLM generation disabled")
+            self._initialized = True
+        return self._model
 
     def generate_with_context(
         self,
@@ -44,7 +52,7 @@ class RAGService:
             # Generate response
             response = self.model.generate_content(
                 prompt,
-                generation_config=genai.types.GenerationConfig(
+                generation_config=self._genai.types.GenerationConfig(
                     temperature=temperature or settings.GENERATION_TEMPERATURE,
                     max_output_tokens=max_tokens or settings.GENERATION_MAX_TOKENS,
                 )

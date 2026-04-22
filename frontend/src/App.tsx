@@ -3,7 +3,6 @@ import { Box, CssBaseline, ThemeProvider, createTheme, useMediaQuery, IconButton
 import Brightness4Icon from '@mui/icons-material/Brightness4'
 import Brightness7Icon from '@mui/icons-material/Brightness7'
 import PaletteIcon from '@mui/icons-material/Palette'
-import MenuIcon from '@mui/icons-material/Menu'
 import { useAuthStore } from './store/authStore'
 import { useEffect, useState, useMemo } from 'react'
 

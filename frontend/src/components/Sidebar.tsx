@@ -1,4 +1,4 @@
-import { List, ListItem, ListItemButton, ListItemIcon, ListItemText, Box, useTheme, Typography, IconButton, Avatar, Tooltip, useMediaQuery, Drawer } from '@mui/material'
+import { List, ListItem, ListItemButton, ListItemIcon, ListItemText, Box, useTheme, Typography, IconButton, Avatar, Tooltip, useMediaQuery } from '@mui/material'
 import { useNavigate, useLocation } from 'react-router-dom'
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import SmartToyIcon from '@mui/icons-material/SmartToy'

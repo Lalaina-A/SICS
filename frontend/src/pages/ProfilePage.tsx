@@ -1,11 +1,10 @@
-import { Box, Typography, Paper, Tabs, Tab, Avatar, Button, useTheme, Grid } from '@mui/material';
+import { Box, Typography, Paper, Tabs, Tab, Avatar, useTheme, Grid } from '@mui/material';
 import { useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import TOTPSetup from './TOTPSetup';
 import LockPersonIcon from '@mui/icons-material/LockPerson';
 import PersonIcon from '@mui/icons-material/Person';
 import SecurityIcon from '@mui/icons-material/Security';
-import HistoryIcon from '@mui/icons-material/History';
 import EmailIcon from '@mui/icons-material/Email';
 import BadgeIcon from '@mui/icons-material/Badge';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
