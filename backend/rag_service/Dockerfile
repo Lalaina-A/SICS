@@ -33,11 +33,14 @@ COPY --from=builder /root/.local /root/.local
 # Add local bin to PATH
 ENV PATH=/root/.local/bin:$PATH
 
+# Preload embedding model at build time to avoid first-start download delays
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
 # Copy application code
 COPY . .
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD curl -f http://127.0.0.1:8001/health || exit 1
 
 # Run FastAPI application

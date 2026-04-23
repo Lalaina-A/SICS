@@ -123,7 +123,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-sics-internal-token-dev}
       EMAIL_VERIFICATION_REQUIRED: "false"
-      ALLOW_PUBLIC_REGISTRATION: "true"
+      ALLOW_PUBLIC_REGISTRATION: "false"
       FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
       PORT: 3001
     volumes:
@@ -139,8 +139,8 @@ services:
         ]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 20s
+      retries: 15
+      start_period: 60s
 
   rag-service:
     build:
@@ -168,11 +168,11 @@ services:
     networks:
       - sics-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8001/docs/ || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8001/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s
+      retries: 15
+      start_period: 120s
 
   admin-service:
     build:
@@ -199,8 +199,8 @@ services:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8002/health/ || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s
+      retries: 15
+      start_period: 120s
 
   social-service:
     build:
@@ -232,8 +232,8 @@ services:
         ]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 20s
+      retries: 15
+      start_period: 60s
 
   # ══════════ FRONTEND ══════════
 
@@ -255,9 +255,13 @@ services:
       - sics-network
     depends_on:
       auth-service:
-        condition: service_healthy
+        condition: service_started
       rag-service:
-        condition: service_healthy
+        condition: service_started
+      # auth-service:
+      #   condition: service_healthy
+      # rag-service:
+      #   condition: service_healthy
       admin-service:
         condition: service_healthy
       social-service:
@@ -278,9 +282,13 @@ services:
       frontend:
         condition: service_started
       auth-service:
-        condition: service_healthy
+        condition: service_started
       rag-service:
-        condition: service_healthy
+        condition: service_started
+      # auth-service:
+      #   condition: service_healthy
+      # rag-service:
+      #   condition: service_healthy
       admin-service:
         condition: service_healthy
       social-service:
