@@ -245,8 +245,8 @@ services:
     restart: always
     environment:
       VITE_API_URL: /api
-      VITE_RAG_WS_URL: ws://localhost:8080/api/rag
-      VITE_SOCIAL_WS_URL: ws://localhost:8080/api/social
+      VITE_RAG_WS_URL: wss://localhost:8443/api/rag
+      VITE_SOCIAL_WS_URL: wss://localhost:8443/api/social
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/index.html:/app/index.html
@@ -263,9 +263,9 @@ services:
       # rag-service:
       #   condition: service_healthy
       admin-service:
-        condition: service_healthy
+        condition: service_started
       social-service:
-        condition: service_healthy
+        condition: service_started
 
   # ══════════ NGINX GATEWAY ══════════
 
@@ -290,9 +290,9 @@ services:
       # rag-service:
       #   condition: service_healthy
       admin-service:
-        condition: service_healthy
+        condition: service_started
       social-service:
-        condition: service_healthy
+        condition: service_started
     networks:
       - sics-network
     volumes:
