@@ -12,6 +12,7 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -43,19 +44,23 @@ api.interceptors.response.use(
       originalRequest._retry = true
 
       try {
-        const refreshToken = localStorage.getItem('refresh_token')
-        if (!refreshToken) {
-          throw new Error('No refresh token available')
-        }
-
         const response = await axios.post(
           `${API_BASE_URL}/auth/refresh`,
-          { refresh_token: refreshToken }
+          {},
+          { withCredentials: true }
         )
 
-        const { access_token } = response.data
-        localStorage.setItem('access_token', access_token)
-        api.defaults.headers.common.Authorization = `Bearer ${access_token}`
+        const refreshedToken = response.data?.data?.token
+        const refreshedUser = response.data?.data?.user
+        if (!refreshedToken) {
+          throw new Error('Token refresh failed')
+        }
+
+        localStorage.setItem('access_token', refreshedToken)
+        if (refreshedUser) {
+          localStorage.setItem('user', JSON.stringify(refreshedUser))
+        }
+        api.defaults.headers.common.Authorization = `Bearer ${refreshedToken}`
 
         return api(originalRequest)
       } catch (refreshError) {

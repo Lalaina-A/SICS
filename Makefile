@@ -56,7 +56,8 @@ help:
 
 # Core operations
 run:
-	$(DC) up -d --build
+	$(DC) up -d --build || true
+	$(DC) up -d frontend nginx
 
 up: run
 
@@ -91,6 +92,12 @@ logs-admin:
 
 logs-social:
 	$(DC) logs -f --tail=100 sics-social-service
+
+logs-frontend:
+	$(DC) logs -f --tail=100 sics-frontend
+
+logs-nginx:
+	$(DC) logs -f --tail=100 sics-nginx-gateway
 
 # Database operations
 migrate:
@@ -178,16 +185,18 @@ quick-start: run wait-ready health
 
 wait-ready:
 	@echo "⏳ Waiting for all services to be healthy..."
-	@for i in {1..60}; do \
+	@for i in $$(seq 1 120); do \
 		HEALTHY=$$($(DC) ps --format "{{.Status}}" | grep -c "(healthy)"); \
-		if [ "$$HEALTHY" -ge 5 ]; then \
+		TOTAL=8; \
+		echo -n "[$${HEALTHY}/$${TOTAL} healthy] "; \
+		if [ "$$HEALTHY" -ge "$$TOTAL" ]; then \
+			echo ""; \
 			echo "✅ All services healthy!"; \
 			break; \
 		fi; \
-		echo -n "."; \
-		sleep 1; \
+		sleep 3; \
 	done
-	@sleep 5
+	@sleep 3
 
 status:
 	@echo "📊 Service Status:"

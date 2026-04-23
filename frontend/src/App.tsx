@@ -19,10 +19,17 @@ import {
   Tooltip,
   Menu,
   MenuItem,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Button,
 } from "@mui/material";
 import Brightness4Icon from "@mui/icons-material/Brightness4";
 import Brightness7Icon from "@mui/icons-material/Brightness7";
 import PaletteIcon from "@mui/icons-material/Palette";
+import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuthStore } from "./store/authStore";
 import { useEffect, useState, useMemo } from "react";
 
@@ -40,6 +47,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ProfilePage from "./pages/ProfilePage";
 import UserProfilePage from "./pages/UserProfilePage";
 import EmployeeDirectory from "./pages/EmployeeDirectory";
+import LogoutPage from "./pages/LogoutPage";
 
 // Unimplemented frontend capabilities placeholders
 import TOTPSetup from "./pages/TOTPSetup";
@@ -74,7 +82,7 @@ function AppContent({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, user, logout } = useAuthStore();
 
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
@@ -97,6 +105,7 @@ function AppContent({
 
   const [themeAnchorEl, setThemeAnchorEl] = useState<null | HTMLElement>(null);
   const openThemeMenu = Boolean(themeAnchorEl);
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   // Role color mapping
   const getRoleColor = (role?: string) => {
@@ -351,7 +360,34 @@ function AppContent({
                     sx={{ transition: "transform 0.4s ease-in-out" }}
                   />
                 )}
-              </IconButton>{" "}
+              </IconButton>
+              <Tooltip title="Logout">
+                <IconButton
+                  onClick={() => setLogoutDialogOpen(true)}
+                  sx={{
+                    borderRadius: "100px",
+                    border: `1.5px solid ${theme.palette.divider}`,
+                    backgroundColor: isDarkMode
+                      ? "rgba(255,255,255,0.08)"
+                      : "rgba(103,80,164,0.08)",
+                    color: theme.palette.text.secondary,
+                    transition: "all 0.3s cubic-bezier(0.2, 0, 0, 1)",
+                    width: 44,
+                    height: 44,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    "&:hover": {
+                      backgroundColor: isDarkMode
+                        ? "rgba(255,255,255,0.12)"
+                        : "rgba(103,80,164,0.12)",
+                      transform: "scale(1.08)",
+                    },
+                  }}
+                >
+                  <LogoutIcon />
+                </IconButton>
+              </Tooltip>
             </Box>{" "}
           </Box>
         )}
@@ -379,6 +415,7 @@ function AppContent({
                 !isAuthenticated ? <SignupPage /> : <Navigate to="/dashboard" />
               }
             />
+            <Route path="/logout" element={<LogoutPage />} />
 
             {/* Protected routes — any authenticated user */}
             <Route
@@ -522,6 +559,32 @@ function AppContent({
           </Routes>
         </Box>
       </Box>
+      <Dialog
+        open={logoutDialogOpen}
+        onClose={() => setLogoutDialogOpen(false)}
+        aria-labelledby="topbar-logout-dialog-title"
+      >
+        <DialogTitle id="topbar-logout-dialog-title">Confirm logout</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to log out of SICS?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLogoutDialogOpen(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              logout();
+              setLogoutDialogOpen(false);
+              navigate("/login");
+            }}
+          >
+            Logout
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

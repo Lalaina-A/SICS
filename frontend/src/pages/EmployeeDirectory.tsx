@@ -38,7 +38,8 @@ export default function EmployeeDirectory() {
         setError(null);
         api.get<Employee[]>('/auth/users')
             .then(res => {
-                setEmployees(res.data);
+                const usersData = (res.data as any)?.data ?? res.data;
+                setEmployees(Array.isArray(usersData) ? usersData : []);
                 setLoading(false);
             })
             .catch(() => {

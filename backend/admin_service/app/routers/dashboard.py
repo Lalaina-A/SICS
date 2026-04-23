@@ -5,7 +5,7 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 
 from app.database import get_db
-from app.models import AuditLog, GapAnalysis, AnalyticsSnapshot
+from app.models import AuditLog, GapAnalysis, AnalyticsSnapshot, SystemHealth
 from app.config import settings
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -24,7 +24,7 @@ async def get_dashboard_overview(
     ).scalar()
     
     today_gaps = db.query(func.count(GapAnalysis.id)).filter(
-        func.date(GapAnalysis.detected_at) == today
+        func.date(GapAnalysis.analysis_date) == today
     ).scalar()
     
     # Recent activity
@@ -33,12 +33,15 @@ async def get_dashboard_overview(
     ).limit(5).all()
     
     recent_gaps = db.query(GapAnalysis).order_by(
-        GapAnalysis.detected_at.desc()
+        GapAnalysis.analysis_date.desc()
     ).limit(5).all()
     
     # System status
-    latest_health = db.query(AnalyticsSnapshot).order_by(
-        AnalyticsSnapshot.captured_at.desc()
+    latest_snapshot = db.query(AnalyticsSnapshot).order_by(
+        AnalyticsSnapshot.created_at.desc()
+    ).first()
+    latest_health = db.query(SystemHealth).order_by(
+        SystemHealth.checked_at.desc()
     ).first()
     
     return {
@@ -59,17 +62,22 @@ async def get_dashboard_overview(
             "gaps": [
                 {
                     "id": gap.id,
-                    "category": gap.category,
-                    "severity": gap.severity,
-                    "timestamp": gap.detected_at
+                    "category": "analysis",
+                    "severity": "high" if (gap.gap_percentage or 0) >= 0.5 else "medium",
+                    "timestamp": gap.analysis_date,
+                    "gap_percentage": gap.gap_percentage,
                 }
                 for gap in recent_gaps
             ]
         },
         "system_status": {
-            "active_users": latest_health.active_users if latest_health else 0,
-            "avg_response_time": latest_health.avg_response_time if latest_health else 0,
-            "system_load": latest_health.system_load if latest_health else {}
+            "active_users": latest_snapshot.active_users if latest_snapshot else 0,
+            "avg_response_time": latest_snapshot.avg_response_time_ms if latest_snapshot else 0,
+            "system_load": {
+                "cpu": latest_health.cpu_usage_percent,
+                "memory": latest_health.memory_usage_percent,
+                "disk": latest_health.disk_usage_percent,
+            } if latest_health else {}
         }
     }
 
@@ -95,14 +103,6 @@ async def get_audit_summary(
         AuditLog.action
     ).all()
     
-    # By status
-    by_status = db.query(
-        AuditLog.status,
-        func.count(AuditLog.id).label("count")
-    ).filter(AuditLog.created_at >= start_date).group_by(
-        AuditLog.status
-    ).all()
-    
     # By resource type
     by_resource = db.query(
         AuditLog.resource_type,
@@ -123,7 +123,7 @@ async def get_audit_summary(
         "period_days": days,
         "total_logs": total,
         "by_action": {action: count for action, count in by_action},
-        "by_status": {status: count for status, count in by_status},
+        "by_status": {},
         "by_resource_type": {res_type: count for res_type, count in by_resource},
         "daily_trend": [{"date": str(date), "count": count} for date, count in daily_logs]
     }
@@ -136,51 +136,55 @@ async def get_gap_analysis(
 ):
     """Get gap analysis dashboard data"""
     start_date = datetime.utcnow() - timedelta(days=days)
-    
-    # By severity
-    by_severity = db.query(
-        GapAnalysis.severity,
-        func.count(GapAnalysis.id).label("count")
-    ).filter(GapAnalysis.detected_at >= start_date).group_by(
-        GapAnalysis.severity
-    ).all()
-    
-    # By category
-    by_category = db.query(
-        GapAnalysis.category,
-        func.count(GapAnalysis.id).label("count")
-    ).filter(GapAnalysis.detected_at >= start_date).group_by(
-        GapAnalysis.category
-    ).all()
-    
-    # By resolution priority
-    by_priority = db.query(
-        GapAnalysis.resolution_priority,
-        func.count(GapAnalysis.id).label("count")
-    ).filter(GapAnalysis.detected_at >= start_date).group_by(
-        GapAnalysis.resolution_priority
-    ).all()
-    
-    # High severity gaps
-    high_severity = db.query(GapAnalysis).filter(
-        GapAnalysis.detected_at >= start_date,
-        GapAnalysis.severity == "critical"
-    ).order_by(GapAnalysis.detected_at.desc()).limit(10).all()
+
+    analyses = db.query(GapAnalysis).filter(
+        GapAnalysis.analysis_date >= start_date
+    ).order_by(GapAnalysis.analysis_date.desc()).all()
+
+    by_severity = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    by_category = {}
+    by_priority = {"high": 0, "medium": 0, "low": 0}
+    critical_gaps = []
+
+    for analysis in analyses:
+        gap_percentage = analysis.gap_percentage or 0
+        if gap_percentage >= 0.75:
+            by_severity["critical"] += 1
+            by_priority["high"] += 1
+        elif gap_percentage >= 0.5:
+            by_severity["high"] += 1
+            by_priority["high"] += 1
+        elif gap_percentage >= 0.25:
+            by_severity["medium"] += 1
+            by_priority["medium"] += 1
+        else:
+            by_severity["low"] += 1
+            by_priority["low"] += 1
+
+        top_gaps = analysis.top_gaps or []
+        if isinstance(top_gaps, list):
+            for entry in top_gaps:
+                reason = entry.get("reason") if isinstance(entry, dict) else None
+                count = entry.get("count", 1) if isinstance(entry, dict) else 1
+                if reason:
+                    by_category[reason] = by_category.get(reason, 0) + int(count)
+
+        if gap_percentage >= 0.75:
+            critical_gaps.append(
+                {
+                    "id": analysis.id,
+                    "category": "analysis",
+                    "description": f"High gap percentage: {gap_percentage:.0%}",
+                    "detected_at": analysis.analysis_date,
+                }
+            )
     
     return {
         "period_days": days,
-        "by_severity": {severity: count for severity, count in by_severity},
-        "by_category": {category: count for category, count in by_category},
-        "by_priority": {priority: count for priority, count in by_priority},
-        "critical_gaps": [
-            {
-                "id": gap.id,
-                "category": gap.category,
-                "description": gap.description,
-                "detected_at": gap.detected_at
-            }
-            for gap in high_severity
-        ]
+        "by_severity": by_severity,
+        "by_category": by_category,
+        "by_priority": by_priority,
+        "critical_gaps": critical_gaps[:10],
     }
 
 
@@ -191,37 +195,40 @@ async def get_performance_data(
 ):
     """Get performance metrics"""
     start_time = datetime.utcnow() - timedelta(hours=hours)
-    
+
     snapshots = db.query(AnalyticsSnapshot).filter(
-        AnalyticsSnapshot.captured_at >= start_time
-    ).order_by(AnalyticsSnapshot.captured_at.desc()).all()
+        AnalyticsSnapshot.created_at >= start_time
+    ).order_by(AnalyticsSnapshot.created_at.desc()).all()
     
     if not snapshots:
         return {"message": "No performance data available"}
     
     # Calculate averages
-    avg_response_time = sum(s.avg_response_time for s in snapshots) / len(snapshots)
+    avg_response_time = sum((s.avg_response_time_ms or 0) for s in snapshots) / len(snapshots)
     avg_queries = sum(s.total_queries for s in snapshots) / len(snapshots)
-    avg_cpu = None
-    avg_memory = None
-    
-    if snapshots[0].system_load:
-        cpu_values = [s.system_load.get("cpu", 0) for s in snapshots if s.system_load]
-        memory_values = [s.system_load.get("memory", 0) for s in snapshots if s.system_load]
-        if cpu_values:
-            avg_cpu = sum(cpu_values) / len(cpu_values)
-        if memory_values:
-            avg_memory = sum(memory_values) / len(memory_values)
+    health_rows = db.query(SystemHealth).filter(
+        SystemHealth.checked_at >= start_time
+    ).all()
+    avg_cpu = (
+        sum((h.cpu_usage_percent or 0) for h in health_rows) / len(health_rows)
+        if health_rows
+        else 0
+    )
+    avg_memory = (
+        sum((h.memory_usage_percent or 0) for h in health_rows) / len(health_rows)
+        if health_rows
+        else 0
+    )
     
     # Trend
     trend = [
         {
-            "timestamp": s.captured_at.isoformat(),
-            "response_time": s.avg_response_time,
+            "timestamp": s.created_at.isoformat(),
+            "response_time": s.avg_response_time_ms,
             "queries": s.total_queries,
             "active_users": s.active_users,
             "documents": s.total_documents,
-            "system": s.system_load
+            "system": None,
         }
         for s in reversed(snapshots)
     ]

@@ -51,7 +51,7 @@ interface CitationSource {
 
 interface Message {
   id: string
-  sender_id: number
+  sender_id: string
   username: string
   content: string
   timestamp: string
@@ -66,11 +66,13 @@ interface Message {
 }
 
 interface Participant {
-  id: number
+  id?: string
+  userId?: string
   username: string
   email?: string
   role?: string
   clearance_level?: number
+  avatar_url?: string | null
 }
 
 interface Conversation {
@@ -89,11 +91,12 @@ interface Channel {
 }
 
 interface ApiUser {
-  id: number
+  id: string
   username: string
   email: string
   role: string
   clearance_level: number
+  avatar_url?: string | null
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -131,7 +134,8 @@ const ChatPage = () => {
   // ── New DM dialog ───────────────────────────────────────────────────────────
   const [dmDialogOpen, setDmDialogOpen] = useState(false)
   const [dmDialogSearch, setDmDialogSearch] = useState('')
-  const [selectedNewUserId, setSelectedNewUserId] = useState<number | null>(null)
+  
+    const [selectedNewUserId, setSelectedNewUserId] = useState<string | null>(null)
   const [creatingDm, setCreatingDm] = useState(false)
 
   // ── Socket ──────────────────────────────────────────────────────────────────
@@ -143,6 +147,45 @@ const ChatPage = () => {
   // Kept in refs so the socket's new_message handler always sees fresh values
   const activeConversationIdRef = useRef<string | null>(null)
   const activeChannelIdRef = useRef<string | null>(null)
+
+  const getParticipantId = useCallback((participant: Participant): string => {
+    return String(participant.id ?? participant.userId ?? '')
+  }, [])
+
+  const getUserById = useCallback((userId: string) => {
+    return users.find(u => String(u.id) === String(userId))
+  }, [users])
+
+  const normalizeMessage = useCallback((raw: any): Message => {
+    const senderId = String(raw?.sender_id ?? raw?.senderId ?? '')
+    const sourceList = raw?.citation_data?.sources
+    const normalizedSources = Array.isArray(sourceList)
+      ? sourceList.map((source: any) => ({
+          title: source?.title,
+          document_title: source?.document_title ?? source?.filename,
+          content: source?.content,
+          url: source?.url,
+        }))
+      : undefined
+
+    return {
+      id: String(raw?.id ?? ''),
+      sender_id: senderId,
+      username: raw?.username ?? getUserById(senderId)?.username ?? 'Unknown',
+      content: String(raw?.content ?? ''),
+      timestamp: raw?.timestamp ?? raw?.sent_at ?? raw?.created_at ?? new Date().toISOString(),
+      type: raw?.type,
+      is_citation: raw?.is_citation,
+      citation_data: raw?.citation_data
+        ? {
+            ...raw.citation_data,
+            sources: normalizedSources ?? raw.citation_data.sources ?? [],
+          }
+        : undefined,
+      conversation_id: raw?.conversation_id ?? raw?.conversationId,
+      channel_id: raw?.channel_id ?? raw?.channelId,
+    }
+  }, [getUserById])
 
   // Keep refs in sync
   useEffect(() => { activeConversationIdRef.current = activeConversationId }, [activeConversationId])
@@ -158,9 +201,20 @@ const ChatPage = () => {
         api.get('/auth/users'),
         api.get('/social/chat/online'),
       ])
-      if (convsRes.status === 'fulfilled') setConversations(convsRes.value.data ?? [])
-      if (channelsRes.status === 'fulfilled') setChannels(channelsRes.value.data ?? [])
-      if (usersRes.status === 'fulfilled') setUsers(usersRes.value.data ?? [])
+      
+            if (convsRes.status === 'fulfilled') {
+              const conversationData = convsRes.value.data
+              setConversations(Array.isArray(conversationData) ? conversationData : [])
+            }
+      
+            if (channelsRes.status === 'fulfilled') {
+              const channelData = channelsRes.value.data
+              setChannels(Array.isArray(channelData) ? channelData : [])
+            }
+      if (usersRes.status === 'fulfilled') {
+        const usersData = (usersRes.value.data as any)?.data ?? usersRes.value.data
+        setUsers(Array.isArray(usersData) ? usersData : [])
+      }
       if (onlineRes.status === 'fulfilled')
         setOnlineUserIds(new Set<string>((onlineRes.value.data?.online ?? []).map(String)))
     } catch (err) {
@@ -173,7 +227,7 @@ const ChatPage = () => {
   useEffect(() => {
     const token = accessToken || localStorage.getItem('access_token')
     const newSocket = io('/chat', {
-      path: '/api/social/chat/socket.io',
+      path: '/api/social/socket.io',
       auth: token ? { token } : undefined,
       transports: ['websocket'],
     })
@@ -216,7 +270,8 @@ const ChatPage = () => {
   useEffect(() => {
     if (!socket) return
 
-    const handler = (msg: Message) => {
+      const handler = (rawMessage: Message) => {
+      const msg = normalizeMessage(rawMessage)
       const isForActiveConv =
         activeConversationIdRef.current !== null &&
         (msg.conversation_id === activeConversationIdRef.current ||
@@ -237,7 +292,7 @@ const ChatPage = () => {
 
     socket.on('new_message', handler)
     return () => { socket.off('new_message', handler) }
-  }, [socket, activeConversationId, activeChannelId])
+  }, [socket, activeConversationId, activeChannelId, normalizeMessage])
 
   // ─── Auto-scroll ──────────────────────────────────────────────────────────────
 
@@ -256,13 +311,14 @@ const ChatPage = () => {
     try {
       socket?.emit('join_conversation', { conversationId: convId })
       const res = await api.get(`/social/chat/${convId}/messages`, { params: { limit: 50 } })
-      setMessages(res.data ?? [])
+      const messageData = Array.isArray(res.data) ? res.data : []
+      setMessages(messageData.map(normalizeMessage).reverse())
     } catch (err) {
       console.error('[Chat] Failed to load conversation messages:', err)
     } finally {
       setMessagesLoading(false)
     }
-  }, [socket])
+  }, [socket, normalizeMessage])
 
   // ─── Channel selection ────────────────────────────────────────────────────────
 
@@ -275,13 +331,14 @@ const ChatPage = () => {
     try {
       socket?.emit('join_channel', { channelId })
       const res = await api.get(`/social/chat/channels/${channelId}/messages`, { params: { limit: 50 } })
-      setMessages(res.data ?? [])
+      const messageData = Array.isArray(res.data) ? res.data : []
+      setMessages(messageData.map(normalizeMessage).reverse())
     } catch (err) {
       console.error('[Chat] Failed to load channel messages:', err)
     } finally {
       setMessagesLoading(false)
     }
-  }, [socket])
+  }, [socket, normalizeMessage])
 
   // ─── Send message ─────────────────────────────────────────────────────────────
 
@@ -334,8 +391,8 @@ const ChatPage = () => {
     try {
       // Check for existing conversation
       const existing = conversations.find(c =>
-        c.participants.some(p => p.id === selectedNewUserId) &&
-        c.participants.some(p => p.id === currentUser.id)
+        c.participants.some(p => getParticipantId(p) === selectedNewUserId) &&
+        c.participants.some(p => getParticipantId(p) === String(currentUser.id))
       )
       if (existing) {
         closeDmDialog()
@@ -344,7 +401,7 @@ const ChatPage = () => {
         return
       }
       const res = await api.post('/social/chat/conversations', {
-        participantIds: [currentUser.id, selectedNewUserId],
+        participantIds: [String(currentUser.id), selectedNewUserId],
       })
       const newConv: Conversation = res.data
       setConversations(prev => [newConv, ...prev])
@@ -356,7 +413,8 @@ const ChatPage = () => {
     } finally {
       setCreatingDm(false)
     }
-  }, [selectedNewUserId, currentUser, conversations, selectConversation])
+  
+  }, [selectedNewUserId, currentUser, conversations, selectConversation, getParticipantId])
 
   const closeDmDialog = () => {
     setDmDialogOpen(false)
@@ -366,8 +424,20 @@ const ChatPage = () => {
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-  const getOtherParticipant = (conv: Conversation): Participant =>
-    conv.participants.find(p => p.id !== currentUser?.id) ?? conv.participants[0]
+
+  const getOtherParticipant = useCallback((conv: Conversation): Participant => {
+    const me = String(currentUser?.id ?? '')
+    const other = conv.participants.find(p => getParticipantId(p) !== me) ?? conv.participants[0]
+    const otherId = getParticipantId(other)
+    const otherUser = getUserById(otherId)
+
+    return {
+      ...other,
+      id: otherId,
+      username: other.username || otherUser?.username || 'Unknown',
+      avatar_url: other.avatar_url ?? otherUser?.avatar_url ?? null,
+    }
+  }, [currentUser?.id, getParticipantId, getUserById])
 
   const resolveTypingLabel = (typingIds: string[]): string | null => {
     if (typingIds.length === 0) return null
@@ -382,7 +452,8 @@ const ChatPage = () => {
 
   const filteredConversations = conversations.filter(conv => {
     const other = getOtherParticipant(conv)
-    return other?.username?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false
+    const name = other?.username ?? ''
+    return name.toLowerCase().includes(searchQuery.toLowerCase())
   })
 
   const filteredChannels = channels.filter(c =>
@@ -399,7 +470,7 @@ const ChatPage = () => {
   const typingLabel = resolveTypingLabel(typingUsersArr)
 
   const dmDialogUsers = users.filter(
-    u => u.id !== currentUser?.id &&
+    u => String(u.id) !== String(currentUser?.id) &&
       u.username.toLowerCase().includes(dmDialogSearch.toLowerCase())
   )
 
@@ -511,7 +582,8 @@ const ChatPage = () => {
               filteredConversations.map(conv => {
                 const other = getOtherParticipant(conv)
                 const lastMsg = conv.messages?.[0]
-                const isOnline = onlineUserIds.has(String(other?.id))
+                const otherId = getParticipantId(other)
+                const isOnline = onlineUserIds.has(otherId)
                 const preview = lastMsg?.content
                   ? lastMsg.content.length > 32
                     ? lastMsg.content.slice(0, 32) + '…'
@@ -543,13 +615,14 @@ const ChatPage = () => {
                           }}
                         >
                           <Avatar sx={{
+                            src: other?.avatar_url ?? undefined,
                             bgcolor: theme.palette.primary.main,
                             width: 36,
                             height: 36,
                             fontSize: '1rem',
                             fontWeight: 600,
                           }}>
-                            {other?.username?.[0]?.toUpperCase() ?? '?'}
+                            {!other?.avatar_url && (other?.username?.[0]?.toUpperCase() ?? '?')}
                           </Avatar>
                         </Badge>
                       </ListItemAvatar>
@@ -748,7 +821,7 @@ const ChatPage = () => {
                 </Box>
               ) : (
                 messages.map((msg, index) => {
-                  const isMine = msg.sender_id === currentUser?.id
+                  const isMine = String(msg.sender_id) === String(currentUser?.id ?? '')
                   const isCitation = msg.type === 'CITATION' || msg.is_citation === true
 
                   return (
@@ -825,9 +898,9 @@ const ChatPage = () => {
                                   {msg.citation_data.sources.map((src, i) => (
                                     <Chip
                                       key={i}
-                                      label={src.document_title ?? src.title ?? `Source ${i + 1}`}
-                                      size="small"
+                                      label={src.title ?? src.document_title ?? `Source ${i + 1}`}
                                       variant="outlined"
+                                      size="small"
                                       sx={{ fontSize: '0.7rem', height: 22 }}
                                     />
                                   ))}

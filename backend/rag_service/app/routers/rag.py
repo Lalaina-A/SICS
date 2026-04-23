@@ -18,7 +18,7 @@ from app.models import UserQuery
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/rag", tags=["rag"])
+router = APIRouter(tags=["rag"])
 settings = get_settings()
 
 # Initialize services

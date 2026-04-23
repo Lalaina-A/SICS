@@ -95,8 +95,9 @@ export default function DocumentManager() {
     setLoading(true);
     setError(false);
     try {
-      const response = await api.get("/rag/documents");
-      setDocuments(Array.isArray(response.data) ? response.data : []);
+      const response = await api.get("/rag/documents/");
+      const documentsData = response.data?.data ?? response.data;
+      setDocuments(Array.isArray(documentsData) ? documentsData : []);
     } catch (err) {
       console.error("Failed to fetch documents:", err);
       setError(true);

@@ -11,7 +11,14 @@ import {
   Avatar,
   Tooltip,
   useMediaQuery,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Button,
 } from "@mui/material";
+import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
@@ -28,6 +35,7 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import BadgeIcon from "@mui/icons-material/Badge";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
+import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuthStore } from "../store/authStore";
 
 const drawerWidth = 280;
@@ -44,8 +52,17 @@ export const Sidebar = ({
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const isOpen = open !== undefined ? open : true;
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+
+  const handleOpenLogoutDialog = () => setLogoutDialogOpen(true);
+  const handleCloseLogoutDialog = () => setLogoutDialogOpen(false);
+  const handleConfirmLogout = () => {
+    logout();
+    setLogoutDialogOpen(false);
+    navigate("/login");
+  };
 
   const handleDrawerToggle = () => {
     if (setOpen) setOpen(!isOpen);
@@ -296,7 +313,74 @@ export const Sidebar = ({
             </ListItem>
           );
         })}
+
+        <ListItem disablePadding sx={{ display: "block", mt: "auto", pt: 1 }}>
+          {isOpen ? (
+            <ListItemButton
+              onClick={handleOpenLogoutDialog}
+              sx={{
+                borderRadius: "100px",
+                minHeight: 48,
+                px: 2.5,
+                color: theme.palette.text.primary,
+                transition: "all 0.2s cubic-bezier(0.2, 0, 0, 1)",
+                "&:hover": {
+                  backgroundColor: theme.palette.action.hover,
+                  transform: "translateX(4px)",
+                },
+              }}
+            >
+              <ListItemIcon sx={{ color: "inherit", minWidth: 0, mr: 2 }}>
+                <LogoutIcon />
+              </ListItemIcon>
+              <ListItemText
+                primary="Logout"
+                primaryTypographyProps={{ fontWeight: 500, fontSize: "0.95rem" }}
+              />
+            </ListItemButton>
+          ) : (
+            <Tooltip title="Logout" placement="right">
+              <ListItemButton
+                onClick={handleOpenLogoutDialog}
+                sx={{
+                  borderRadius: "100px",
+                  minHeight: 48,
+                  justifyContent: "center",
+                  px: 1,
+                  color: theme.palette.text.primary,
+                  "&:hover": {
+                    backgroundColor: theme.palette.action.hover,
+                    transform: "translateX(4px)",
+                  },
+                }}
+              >
+                <ListItemIcon sx={{ color: "inherit", minWidth: 0, mr: 0, justifyContent: "center" }}>
+                  <LogoutIcon />
+                </ListItemIcon>
+              </ListItemButton>
+            </Tooltip>
+          )}
+        </ListItem>
       </List>
+
+      <Dialog
+        open={logoutDialogOpen}
+        onClose={handleCloseLogoutDialog}
+        aria-labelledby="logout-dialog-title"
+      >
+        <DialogTitle id="logout-dialog-title">Confirm logout</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to log out of SICS?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseLogoutDialog}>Cancel</Button>
+          <Button onClick={handleConfirmLogout} color="error" variant="contained">
+            Logout
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 

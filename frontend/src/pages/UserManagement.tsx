@@ -146,7 +146,8 @@ export default function UserManagement() {
     setError(null);
     api.get<UserRow[]>('/auth/users')
       .then(res => {
-        setUsers(Array.isArray(res.data) ? res.data : []);
+        const usersData = (res.data as any)?.data ?? res.data;
+        setUsers(Array.isArray(usersData) ? usersData : []);
         setLoading(false);
       })
       .catch(() => {
@@ -216,9 +217,10 @@ export default function UserManagement() {
     setCreateLoading(true);
     try {
       const res = await api.post<UserRow>('/auth/admin/users', createForm);
-      setUsers(prev => [...prev, res.data]);
+      const createdUser = (res.data as any)?.data ?? res.data;
+      setUsers(prev => [...prev, createdUser]);
       closeCreate();
-      showSnackbar(`User "${res.data.username}" created successfully.`, 'success');
+      showSnackbar(`User "${createdUser.username}" created successfully.`, 'success');
     } catch (err) {
       console.error('Failed to create user:', err);
       showSnackbar('Failed to create user. Please try again.', 'error');

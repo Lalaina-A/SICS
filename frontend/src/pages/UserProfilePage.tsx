@@ -32,7 +32,8 @@ export default function UserProfilePage() {
         setError(null);
         api.get<UserProfile>(`/auth/users/${userId}`)
             .then(res => {
-                setProfileData(res.data);
+                const profile = (res.data as any)?.data ?? res.data;
+                setProfileData(profile);
                 setLoading(false);
             })
             .catch((err: any) => {
