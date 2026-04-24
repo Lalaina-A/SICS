@@ -102,6 +102,27 @@ export default function ProfilePage() {
 
   const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, open: false }));
 
+  const extractUserFromResponse = (payload: any): Partial<AuthUser> | null => {
+    if (!payload || typeof payload !== "object") return null;
+
+    const responseData = payload.data ?? payload;
+    const user = responseData?.user ?? responseData;
+    if (!user || typeof user !== "object") return null;
+
+    const avatarUrl =
+      user.avatar_url ??
+      user.avatarUrl ??
+      user.avatar ??
+      responseData?.avatar_url ??
+      responseData?.avatarUrl ??
+      responseData?.avatar;
+
+    return {
+      ...user,
+      ...(avatarUrl ? { avatar_url: avatarUrl, avatar: avatarUrl } : {}),
+    } as Partial<AuthUser>;
+  };
+
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleTabChange = (_event: SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
@@ -143,7 +164,11 @@ export default function ProfilePage() {
       }
 
       const response = await api.put("/auth/profile", payload);
-      const updatedUser = response.data?.user ?? response.data;
+      const updatedUser = extractUserFromResponse(response.data);
+
+      if (!updatedUser) {
+        throw new Error("Invalid profile update response");
+      }
 
       // Persist updated user in the store and localStorage
       useAuthStore.setState((state) => {
@@ -189,7 +214,11 @@ export default function ProfilePage() {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-      const updatedUser = response.data?.user ?? response.data;
+      const updatedUser = extractUserFromResponse(response.data);
+
+      if (!updatedUser) {
+        throw new Error("Invalid avatar upload response");
+      }
 
       useAuthStore.setState((state) => {
         const merged = {
@@ -260,7 +289,7 @@ export default function ProfilePage() {
           {/* Avatar with optional camera overlay */}
           <Box sx={{ position: "relative", mb: 2 }}>
             <Avatar
-              src={user?.avatar ?? undefined}
+              src={user?.avatar_url ?? user?.avatar ?? undefined}
               sx={{
                 width: 80,
                 height: 80,
@@ -270,7 +299,7 @@ export default function ProfilePage() {
               }}
             >
               {/* Shown only when no src image */}
-              {!user?.avatar && avatarInitial}
+              {!user?.avatar_url && !user?.avatar && avatarInitial}
             </Avatar>
 
             {/* Camera button overlay */}
@@ -465,7 +494,7 @@ export default function ProfilePage() {
                 }}
               >
                 <Avatar
-                  src={user?.avatar ?? undefined}
+                  src={user?.avatar_url ?? user?.avatar ?? undefined}
                   sx={{
                     width: 56,
                     height: 56,
@@ -475,7 +504,7 @@ export default function ProfilePage() {
                     flexShrink: 0,
                   }}
                 >
-                  {!user?.avatar && avatarInitial}
+                  {!user?.avatar_url && !user?.avatar && avatarInitial}
                 </Avatar>
                 <Box sx={{ flex: 1 }}>
                   <Typography variant="subtitle2" sx={{ mb: 0.5 }}>

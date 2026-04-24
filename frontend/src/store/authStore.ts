@@ -9,6 +9,7 @@ export interface AuthUser {
   clearance_level: 1 | 2 | 3 | 4;
   totp_enabled: boolean;
   avatar?: string;
+  avatar_url?: string | null;
 }
 
 interface AuthState {

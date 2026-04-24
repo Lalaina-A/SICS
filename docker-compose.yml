@@ -129,6 +129,7 @@ services:
     volumes:
       - ./backend/auth_service/src:/app/src
       - auth_service_node_modules:/app/node_modules
+      - auth_service_avatars:/app/public/avatars
     networks:
       - sics-network
     healthcheck:
@@ -394,6 +395,8 @@ volumes:
     name: sics_grafana_data
   promtail_positions:
     name: sics_promtail_positions
+  auth_service_avatars:
+    name: sics_auth_service_avatars
 
 # ══════════ NETWORKS ══════════
 

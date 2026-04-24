@@ -747,7 +747,7 @@ class AuthController {
 
   async uploadAvatar(
     req: Request,
-    res: Response<ApiResponse<{ avatarUrl: string }>>,
+    res: Response<ApiResponse<{ avatarUrl: string; avatar_url: string; user: UserDTO }>>,
   ): Promise<void> {
     try {
       const user = req.user as UserDTO | undefined;
@@ -769,12 +769,16 @@ class AuthController {
       }
 
       const avatarUrl = `/avatars/${req.file.filename}`;
-      await authService.updateAvatar(user.id, avatarUrl);
+      const updatedUser = await authService.updateAvatar(user.id, avatarUrl);
+      const normalizedUser = normalizeUserDto(updatedUser);
+      const normalizedAvatarUrl = normalizedUser.avatar_url ?? avatarUrl;
 
       res.status(200).json({
         success: true,
         data: {
-          avatarUrl,
+          avatarUrl: normalizedAvatarUrl,
+          avatar_url: normalizedAvatarUrl,
+          user: normalizedUser,
         },
       });
     } catch (error: any) {
