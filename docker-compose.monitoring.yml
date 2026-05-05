@@ -1,0 +1,87 @@
+services:
+  # ══════════ OBSERVABILITY STACK ══════════
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: sics-prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - sics-network
+
+  loki:
+    image: grafana/loki:3.1.0
+    container_name: sics-loki
+    restart: always
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    networks:
+      - sics-network
+
+  promtail:
+    image: grafana/promtail:3.1.0
+    container_name: sics-promtail
+    restart: always
+    user: root
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./monitoring/promtail/promtail.yml:/etc/promtail/config.yml:ro
+      - ${DOCKER_ROOT_DIR:-/var/lib/docker}/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_positions:/tmp
+    depends_on:
+      - loki
+    networks:
+      - sics-network
+
+  grafana:
+    image: grafana/grafana:11.1.4
+    container_name: sics-grafana
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - sics-network
+
+# ══════════ VOLUMES ══════════
+
+volumes:
+  prometheus_data:
+    name: sics_prometheus_data
+  loki_data:
+    name: sics_loki_data
+  grafana_data:
+    name: sics_grafana_data
+  promtail_positions:
+    name: sics_promtail_positions
+
+# ══════════ NETWORKS ══════════
+
+networks:
+  sics-network:
+    driver: bridge

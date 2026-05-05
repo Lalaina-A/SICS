@@ -4,27 +4,31 @@ COMPOSE ?= docker compose
 COMPOSE_FILE ?= docker-compose.yml
 PROJECT_NAME ?= sics
 
-DC := $(COMPOSE) -f $(COMPOSE_FILE) -p $(PROJECT_NAME)
+DC      := $(COMPOSE) -f $(COMPOSE_FILE) -p $(PROJECT_NAME)
+DC_FULL := $(COMPOSE) -f $(COMPOSE_FILE) -f docker-compose.monitoring.yml -p $(PROJECT_NAME)
 
-.PHONY: help run up stop down restart build rebuild logs logs-auth logs-rag logs-admin logs-social \
-        ps pull clean migrate test ingest health quick-test quick-start wait-ready status
+.PHONY: help up dev down stop restart build rebuild monitoring logs logs-auth logs-rag \
+        logs-admin logs-social logs-frontend logs-nginx ps pull clean migrate test \
+        ingest health quick-test quick-start wait-ready status
 
 help:
 	@echo "╔════════════════════════════════════════════════════════════╗"
-	@echo "║  SICS - Secure Intelligence Collective System Makefile  ║"
+	@echo "║  SICS - Secure Intelligence Collective System Makefile     ║"
 	@echo "╚════════════════════════════════════════════════════════════╝"
 	@echo ""
 	@echo "QUICK START:"
-	@echo "  make quick-start  - Build and start all services + run health check"
-	@echo "  make quick-test   - Run basic integration tests"
-	@echo "  make wait-ready   - Wait for all services to be healthy"
+	@echo "  make up           - Build and start core services (no monitoring)"
+	@echo "  make dev          - Start core services without rebuilding"
+	@echo "  make monitoring   - Add Prometheus, Loki, Promtail, Grafana on top"
+	@echo "  make down         - Stop and remove all containers"
 	@echo ""
 	@echo "CORE COMMANDS:"
-	@echo "  make run          - Build and start all services (detached)"
-	@echo "  make up           - Alias for run"
-	@echo "  make stop         - Stop and remove containers"
+	@echo "  make up           - Build and start core services"
+	@echo "  make dev          - Start existing containers (skip rebuild)"
+	@echo "  make monitoring   - Start monitoring stack on top of core"
+	@echo "  make stop         - Stop and remove core containers"
 	@echo "  make down         - Alias for stop"
-	@echo "  make restart      - Restart all services"
+	@echo "  make restart      - Restart core services"
 	@echo "  make rebuild      - Clean rebuild from scratch"
 	@echo ""
 	@echo "LOGGING:"
@@ -33,6 +37,8 @@ help:
 	@echo "  make logs-rag     - rag-service logs only"
 	@echo "  make logs-admin   - admin-service logs only"
 	@echo "  make logs-social  - social-service logs only"
+	@echo "  make logs-frontend - frontend logs only"
+	@echo "  make logs-nginx   - nginx logs only"
 	@echo ""
 	@echo "DATABASE & MIGRATION:"
 	@echo "  make migrate      - Run all service migrations"
@@ -54,15 +60,28 @@ help:
 	@echo "    LEVEL - Clearance level (1-4, default: 1)"
 	@echo ""
 
-# Core operations
-run:
-	$(DC) up -d --build || true
-	$(DC) up -d frontend nginx
+# ══════════ CORE OPERATIONS ══════════
 
-up: run
+# Build and start core services (no monitoring)
+up:
+	$(DC) up -d --build
+
+# Start existing containers without rebuilding
+dev:
+	$(DC) up -d
+
+# Start the monitoring stack on top of already-running core services
+monitoring:
+	$(DC_FULL) up -d prometheus loki promtail grafana
+	@echo ""
+	@echo "📊 Monitoring stack started:"
+	@echo "   Grafana:    http://localhost:3000 (admin/admin)"
+	@echo "   Prometheus: http://localhost:9090"
+	@echo "   Loki:       http://localhost:3100"
+	@echo ""
 
 stop:
-	$(DC) down --remove-orphans
+	$(DC_FULL) down --remove-orphans
 
 down: stop
 
@@ -73,11 +92,12 @@ build:
 	$(DC) build
 
 rebuild:
-	$(DC) down --remove-orphans
+	$(DC_FULL) down --remove-orphans
 	$(DC) build --no-cache
 	$(DC) up -d
 
-# Logging
+# ══════════ LOGGING ══════════
+
 logs:
 	$(DC) logs -f --tail=200
 
@@ -99,7 +119,8 @@ logs-frontend:
 logs-nginx:
 	$(DC) logs -f --tail=100 sics-nginx-gateway
 
-# Database operations
+# ══════════ DATABASE OPERATIONS ══════════
+
 migrate:
 	@echo "Running Prisma migrations for auth-service..."
 	$(DC) exec -T auth-service npx prisma migrate deploy
@@ -111,7 +132,8 @@ migrate:
 	$(DC) exec -T admin-service uv run alembic upgrade head
 	@echo "✓ All migrations completed"
 
-# Testing
+# ══════════ TESTING ══════════
+
 test:
 	@echo "Running auth-service tests..."
 	$(DC) exec -T auth-service npm test
@@ -123,7 +145,8 @@ test:
 	$(DC) exec -T admin-service uv run pytest
 	@echo "✓ All tests completed"
 
-# Health check
+# ══════════ HEALTH & STATUS ══════════
+
 health:
 	@echo "Checking service health..."
 	@echo "Auth Service:"
@@ -137,18 +160,23 @@ health:
 	@echo "Qdrant Vector DB:"
 	@curl -s http://localhost:6333/health | jq . || echo "❌ Down"
 
-# Status
 ps:
 	$(DC) ps
 
 pull:
 	$(DC) pull
 
-# Cleanup
-clean:
-	$(DC) down --remove-orphans -v
+status:
+	@echo "📊 Service Status:"
+	@$(DC_FULL) ps --format "table {{.Names}}\t{{.Status}}"
 
-# Document ingestion (RAG)
+# ══════════ CLEANUP ══════════
+
+clean:
+	$(DC_FULL) down --remove-orphans -v
+
+# ══════════ DOCUMENT INGESTION ══════════
+
 ingest:
 	@if [ -z "$(FILE)" ]; then \
 		echo "Error: FILE parameter required"; \
@@ -162,9 +190,9 @@ ingest:
 		-F "file=@$(FILE)" \
 		-F "clearance_level=$$CLEARANCE_LEVEL"
 
-# QUICK START COMMANDS ================================
+# ══════════ QUICK START ══════════
 
-quick-start: run wait-ready health
+quick-start: up wait-ready health
 	@echo ""
 	@echo "✅ SICS Stack is ready!"
 	@echo ""
@@ -173,7 +201,6 @@ quick-start: run wait-ready health
 	@echo "   RAG Service Docs:   http://localhost:8001/docs"
 	@echo "   Admin Service Docs: http://localhost:8002/docs"
 	@echo "   Qdrant Dashboard:   http://localhost:6334"
-	@echo "   Grafana:            http://localhost:3000 (admin/admin)"
 	@echo ""
 	@echo "📋 Next Steps:"
 	@echo "   1. Open http://localhost:8080 in your browser"
@@ -181,6 +208,8 @@ quick-start: run wait-ready health
 	@echo "   3. Upload a document in the Documents section"
 	@echo "   4. Ask a question in RAG Chat"
 	@echo "   5. Check Admin dashboard for audit logs"
+	@echo ""
+	@echo "💡 Need monitoring? Run: make monitoring"
 	@echo ""
 
 wait-ready:
@@ -197,10 +226,6 @@ wait-ready:
 		sleep 3; \
 	done
 	@sleep 3
-
-status:
-	@echo "📊 Service Status:"
-	@$(DC) ps --format "table {{.Names}}\t{{.Status}}"
 
 quick-test:
 	@echo "🧪 Running quick integration tests..."

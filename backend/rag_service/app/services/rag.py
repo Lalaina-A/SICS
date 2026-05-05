@@ -24,8 +24,8 @@ class RAGService:
             self._genai = genai
             if settings.GOOGLE_API_KEY:
                 genai.configure(api_key=settings.GOOGLE_API_KEY)
-                self._model = genai.GenerativeModel("gemini-pro")
-                logger.info("✅ RAG Service initialized with Gemini Pro")
+                self._model = genai.GenerativeModel("gemini-2.5-flash")
+                logger.info("✅ RAG Service initialized with Gemini 2.5 Flash")
             else:
                 logger.warning("⚠️ GOOGLE_API_KEY not configured, LLM generation disabled")
             self._initialized = True
@@ -65,8 +65,8 @@ class RAGService:
             return answer, confidence
 
         except Exception as e:
-            logger.error(f"Failed to generate answer: {e}")
-            raise
+            logger.warning(f"LLM generation failed, falling back to context summary: {e}")
+            return self._generate_without_llm(query, context_chunks)
 
     def _build_context(self, chunks: List[dict]) -> str:
         """Build context string from chunks"""

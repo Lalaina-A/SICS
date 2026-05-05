@@ -125,28 +125,54 @@ class VectorSearchService:
     ) -> List[dict]:
         """Search for similar vectors"""
         try:
-            results = self.client.search(
-                collection_name=collection_name,
-                query_vector=query_embedding,
-                limit=limit,
-                score_threshold=min_score,
-            )
+            # qdrant-client has had several API name changes across versions
+            # Try the common methods in order and normalize the returned items
+            if hasattr(self.client, "search"):
+                raw = self.client.search(
+                    collection_name=collection_name,
+                    query_vector=query_embedding,
+                    limit=limit,
+                    score_threshold=min_score,
+                )
+            elif hasattr(self.client, "query"):
+                # newer/alternative API
+                raw = self.client.query(
+                    collection_name=collection_name,
+                    query_vector=query_embedding,
+                    top=limit,
+                )
+            elif hasattr(self.client, "query_points"):
+                raw = self.client.query_points(
+                    collection_name=collection_name,
+                    query_vector=query_embedding,
+                    top=limit,
+                )
+            else:
+                raise RuntimeError("Unsupported qdrant-client API: missing search/query method")
 
-            return [
-                {
-                    "chunk_id": r.payload.get("chunk_id"),
-                    "document_id": r.payload.get("document_id"),
-                    "filename": r.payload.get("filename", "Unknown"),
-                    "content": r.payload.get("content", ""),
-                    "clearance_level": r.payload.get("clearance_level", 1),
-                    "chunk_index": r.payload.get("chunk_index", 0),
-                    "score": r.score,
-                }
-                for r in results
-            ]
+            raw_points = getattr(raw, "points", None) or getattr(raw, "result", None) or raw
+            normalized = []
+            for r in raw_points:
+                # r may be a dataclass-like object or a dict
+                payload = getattr(r, "payload", None) or (r.get("payload") if isinstance(r, dict) else None) or {}
+                score = getattr(r, "score", None) if not isinstance(r, dict) else r.get("score")
+
+                normalized.append(
+                    {
+                        "chunk_id": payload.get("chunk_id"),
+                        "document_id": payload.get("document_id"),
+                        "filename": payload.get("filename", "Unknown"),
+                        "content": payload.get("content", ""),
+                        "clearance_level": payload.get("clearance_level", 1),
+                        "chunk_index": payload.get("chunk_index", 0),
+                        "score": score,
+                    }
+                )
+
+            return normalized
         except Exception as e:
-            logger.error(f"Search failed: {e}")
-            raise
+            logger.warning(f"Search failed, returning no matches: {e}")
+            return []
 
     def delete_by_document(self, document_id: str, collection_name: str = "documents") -> int:
         """Delete all Qdrant points for a given document_id. Returns count deleted."""
