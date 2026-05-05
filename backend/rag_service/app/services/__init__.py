@@ -5,6 +5,7 @@ import uuid
 from typing import List, Optional
 
 import numpy as np
+import requests
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 from sentence_transformers import SentenceTransformer
@@ -125,37 +126,28 @@ class VectorSearchService:
     ) -> List[dict]:
         """Search for similar vectors"""
         try:
-            # qdrant-client has had several API name changes across versions
-            # Try the common methods in order and normalize the returned items
-            if hasattr(self.client, "search"):
-                raw = self.client.search(
-                    collection_name=collection_name,
-                    query_vector=query_embedding,
-                    limit=limit,
-                    score_threshold=min_score,
-                )
-            elif hasattr(self.client, "query"):
-                # newer/alternative API
-                raw = self.client.query(
-                    collection_name=collection_name,
-                    query_vector=query_embedding,
-                    top=limit,
-                )
-            elif hasattr(self.client, "query_points"):
-                raw = self.client.query_points(
-                    collection_name=collection_name,
-                    query_vector=query_embedding,
-                    top=limit,
-                )
-            else:
-                raise RuntimeError("Unsupported qdrant-client API: missing search/query method")
+            search_url = f"{self.qdrant_url.rstrip('/')}/collections/{collection_name}/points/search"
+            headers = {}
+            if self.api_key:
+                headers["api-key"] = self.api_key
 
-            raw_points = getattr(raw, "points", None) or getattr(raw, "result", None) or raw
+            response = requests.post(
+                search_url,
+                headers=headers,
+                json={
+                    "vector": query_embedding,
+                    "limit": limit,
+                    "with_payload": True,
+                    "score_threshold": min_score,
+                },
+                timeout=15,
+            )
+            response.raise_for_status()
+
+            raw_points = response.json().get("result", [])
             normalized = []
             for r in raw_points:
-                # r may be a dataclass-like object or a dict
-                payload = getattr(r, "payload", None) or (r.get("payload") if isinstance(r, dict) else None) or {}
-                score = getattr(r, "score", None) if not isinstance(r, dict) else r.get("score")
+                payload = r.get("payload", {})
 
                 normalized.append(
                     {
@@ -165,7 +157,7 @@ class VectorSearchService:
                         "content": payload.get("content", ""),
                         "clearance_level": payload.get("clearance_level", 1),
                         "chunk_index": payload.get("chunk_index", 0),
-                        "score": score,
+                        "score": r.get("score"),
                     }
                 )
 

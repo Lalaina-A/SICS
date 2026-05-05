@@ -38,17 +38,21 @@ class DocumentProcessor:
         """Extract text and metadata from document"""
         try:
             converter = DocumentConverter()
-            doc = converter.convert(file_path)
+            result = converter.convert(file_path)
+
+            document = getattr(result, "document", None) or getattr(result, "legacy_document", None)
+            if document is None:
+                raise RuntimeError("Docling did not return a document object")
 
             # Extract text and maintain structure
-            text_content = doc.export_to_markdown()
+            text_content = document.export_to_markdown()
 
             # Extract metadata
             metadata = {
-                "title": getattr(doc, "title", None),
-                "author": getattr(doc, "author", None),
-                "creation_date": str(getattr(doc, "creation_date", None)),
-                "page_count": len(doc.pages) if hasattr(doc, "pages") else 1,
+                "title": getattr(document, "title", None),
+                "author": getattr(document, "author", None),
+                "creation_date": str(getattr(document, "creation_date", None)),
+                "page_count": len(getattr(result, "pages", []) or getattr(document, "pages", []) or [1]),
             }
 
             logger.info(f"✓ Extracted text from {file_path}")
