@@ -58,12 +58,17 @@ export interface Setup2FAResponse {
 // Extend Express namespace - must be in main types file for proper precedence
 declare global {
   namespace Express {
+    interface Request {
+      user?: User;
+    }
+
     interface User {
       id: string;
       username: string;
       email: string;
-  avatar_url?: string | null;
+      avatar_url?: string | null;
       role: Role;
+      clearance_level: number;
     }
   }
 }

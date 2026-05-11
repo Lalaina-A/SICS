@@ -126,8 +126,8 @@ SOCIAL_DATABASE_URL=postgresql://sics_social:password@social-db:5432/sics_social
 
 # ── shared (read by all services) ────────────────────────
 JWT_SECRET=your-shared-jwt-secret-min-32-chars
-DEFAULT_ADMIN_EMAIL=admin@yourorg.com
-DEFAULT_ADMIN_PASSWORD=change-me-on-first-login
+ADMIN_BOOTSTRAP_EMAIL=admin@yourorg.com
+ADMIN_BOOTSTRAP_PASSWORD=change-me-on-first-login
 ```
 
 > **Security note:** `JWT_SECRET` is the only value shared between services. All services validate incoming JWTs independently — each reads `role` and `clearance_level` claims from the token directly with no central token relay.
@@ -141,6 +141,12 @@ make run
 ```
 
 This builds all service images and starts the full stack in dependency order (databases → Qdrant → services → frontend).
+
+If you need to create the initial admin account, run the bootstrap once (manually) after setting `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD`:
+
+```bash
+docker compose exec auth-service npm run bootstrap:admin
+```
 
 **Access points:**
 
