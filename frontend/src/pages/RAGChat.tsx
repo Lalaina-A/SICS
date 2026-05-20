@@ -20,12 +20,16 @@ import {
   Snackbar,
   Alert,
   Tooltip,
+  Divider,
 } from "@mui/material";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import ChatBubbleIcon from "@mui/icons-material/ChatBubble";
 import SendIcon from "@mui/icons-material/Send";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import IosShareIcon from "@mui/icons-material/IosShare";
+import AddIcon from "@mui/icons-material/Add";
+import ChatIcon from "@mui/icons-material/Chat";
+import DeleteIcon from "@mui/icons-material/Delete";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 
@@ -34,9 +38,16 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   streaming?: boolean;
-  sources?: Array<{ chunk_id?: string; filename: string; score?: number }>;
+  sources?: Array<{ chunk_id?: string; filename: string; score?: number; content?: string }>;
   confidence?: number;
   query?: string;
+}
+
+interface ChatSession {
+  id: string;
+  name: string;
+  updatedAt: number;
+  messages: Message[];
 }
 
 interface Channel {
@@ -49,12 +60,110 @@ const RAGChat = () => {
   const theme = useTheme();
   const { user } = useAuthStore();
 
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "assistant",
-      content: "Hello! Ask me anything about your documents.",
-    },
-  ]);
+  // ─── Session Management ──────────────────────────────────────────────────
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const key = `rag_sessions_${user.id}`;
+    let loadedSessions: ChatSession[] = [];
+    try {
+      const raw = typeof window !== "undefined" ? localStorage.getItem(key) : null;
+      if (raw) loadedSessions = JSON.parse(raw);
+    } catch (e) {}
+
+    if (loadedSessions.length > 0) {
+      setSessions(loadedSessions);
+      const lastSession = loadedSessions.reduce((a, b) => (a.updatedAt > b.updatedAt ? a : b));
+      setCurrentSessionId(lastSession.id);
+    } else {
+      createNewSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const createNewSession = () => {
+    const newSession: ChatSession = {
+      id: Date.now().toString(),
+      name: "New Chat",
+      updatedAt: Date.now(),
+      messages: [
+        {
+          role: "assistant",
+          content: "Hello! Ask me anything about your documents.",
+        },
+      ],
+    };
+    setSessions((prev) => [newSession, ...prev]);
+    setCurrentSessionId(newSession.id);
+  };
+
+  const deleteSession = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSessions((prev) => {
+      const filtered = prev.filter((s) => s.id !== id);
+      if (filtered.length === 0) {
+        return filtered; // useEffect will catch this and create a new session
+      }
+      if (currentSessionId === id) {
+        setCurrentSessionId(filtered[0].id);
+      }
+      return filtered;
+    });
+  };
+
+  useEffect(() => {
+    if (sessions.length === 0 && user?.id) {
+      createNewSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions.length, user?.id]);
+
+  const messages = useMemo(() => {
+    return sessions.find((s) => s.id === currentSessionId)?.messages || [];
+  }, [sessions, currentSessionId]);
+
+  const updateCurrentSession = (updater: (prevMessages: Message[]) => Message[]) => {
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id === currentSessionId) {
+          const newMessages = updater(s.messages);
+          let newName = s.name;
+          if (newName === "New Chat" && newMessages.length > 1) {
+            const firstUserMsg = newMessages.find((m) => m.role === "user");
+            if (firstUserMsg) {
+              newName =
+                firstUserMsg.content.slice(0, 30) +
+                (firstUserMsg.content.length > 30 ? "..." : "");
+            }
+          }
+          return { ...s, messages: newMessages, updatedAt: Date.now(), name: newName };
+        }
+        return s;
+      })
+    );
+  };
+
+  const setMessages = (action: React.SetStateAction<Message[]>) => {
+    updateCurrentSession((prev) => {
+      if (typeof action === "function") {
+        return action(prev);
+      }
+      return action;
+    });
+  };
+
+  useEffect(() => {
+    if (!user?.id || sessions.length === 0) return;
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`rag_sessions_${user.id}`, JSON.stringify(sessions));
+      }
+    } catch (e) {}
+  }, [sessions, user?.id]);
+  // ───────────────────────────────────────────────────────────────────────────
+
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
   const [hoveredMessageIndex, setHoveredMessageIndex] = useState<number | null>(
@@ -156,9 +265,10 @@ const RAGChat = () => {
                 const next = [...prev];
                 const last = next[next.length - 1];
                 if (last?.role === "assistant" && last.streaming) {
+                  const chunk = event.data as string;
                   next[next.length - 1] = {
                     ...last,
-                    content: last.content + (event.data as string),
+                    content: last.content + chunk,
                   };
                 }
                 return next;
@@ -280,15 +390,83 @@ const RAGChat = () => {
   return (
     <Box
       sx={{
-        p: 3,
         display: "flex",
-        flexDirection: "column",
         height: "100%",
         minHeight: "100vh",
         position: "relative",
       }}
     >
-      {/* Gradient background accent */}
+      {/* Sidebar for chat history */}
+      <Box
+        sx={{
+          width: 260,
+          borderRight: `1px solid ${theme.palette.divider}`,
+          display: "flex",
+          flexDirection: "column",
+          backgroundColor: theme.palette.background.paper,
+        }}
+      >
+        <Box sx={{ p: 2 }}>
+          <Button
+            fullWidth
+            variant="contained"
+            color="primary"
+            startIcon={<AddIcon />}
+            onClick={createNewSession}
+            sx={{ borderRadius: "10px", fontWeight: "bold", textTransform: 'none' }}
+          >
+            New Chat
+          </Button>
+        </Box>
+        <Divider />
+        <List sx={{ flex: 1, overflowY: "auto", p: 1 }}>
+          {sessions.map((session) => (
+            <ListItem key={session.id} disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                selected={currentSessionId === session.id}
+                onClick={() => setCurrentSessionId(session.id)}
+                sx={{
+                  borderRadius: "10px",
+                  "&.Mui-selected": {
+                    backgroundColor: theme.palette.mode === "dark" ? "rgba(208,188,255,0.12)" : "rgba(103,80,164,0.10)",
+                  },
+                }}
+              >
+                <ChatIcon sx={{ fontSize: 18, mr: 1, color: "text.secondary" }} />
+                <ListItemText
+                  primary={session.name}
+                  primaryTypographyProps={{
+                    noWrap: true,
+                    fontSize: "0.85rem",
+                    fontWeight: currentSessionId === session.id ? 600 : 500,
+                  }}
+                />
+                <IconButton
+                  size="small"
+                  onClick={(e) => deleteSession(session.id, e)}
+                  sx={{ ml: 1, opacity: 0.7, "&:hover": { opacity: 1, color: "error.main" } }}
+                >
+                  <DeleteIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </ListItemButton>
+            </ListItem>
+          ))}
+        </List>
+      </Box>
+
+      {/* Main chat area */}
+      <Box
+        sx={{
+          p: 3,
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          height: "100%",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        {/* Gradient background accent */}
       <Box
         sx={{
           position: "absolute",
@@ -416,17 +594,18 @@ const RAGChat = () => {
                           ? `${name} · ${(source.score * 100).toFixed(0)}%`
                           : name;
                       return (
-                        <Chip
-                          key={source.chunk_id ?? i}
-                          label={label}
-                          size="small"
-                          variant="outlined"
-                          sx={{
-                            fontSize: "0.68rem",
-                            height: 20,
-                            borderRadius: "6px",
-                          }}
-                        />
+                        <Tooltip key={source.chunk_id ?? i} title={source.content ?? "No content preview"} placement="top" arrow>
+                          <Chip
+                            label={label}
+                            size="small"
+                            variant="outlined"
+                            sx={{
+                              fontSize: "0.68rem",
+                              height: 20,
+                              borderRadius: "6px",
+                            }}
+                          />
+                        </Tooltip>
                       );
                     })
                   : null;
@@ -453,7 +632,7 @@ const RAGChat = () => {
                       maxWidth: "70%",
                       backgroundColor:
                         msg.role === "user"
-                          ? theme.palette.primary.light
+                          ? theme.palette.primary.main
                           : theme.palette.background.paper,
                       borderRadius: "20px",
                       boxShadow: "none",
@@ -472,9 +651,10 @@ const RAGChat = () => {
                       sx={{
                         color:
                           msg.role === "user"
-                            ? theme.palette.primary.dark
+                            ? "#ffffff"
                             : theme.palette.text.primary,
                         fontWeight: 500,
+                        whiteSpace: "pre-wrap",
                         // Reserve a bit of right padding when share icon is visible
                         pr: isCompleted ? "28px" : 0,
                       }}
@@ -731,6 +911,7 @@ const RAGChat = () => {
           {shareSnackbar}
         </Alert>
       </Snackbar>
+      </Box>
     </Box>
   );
 };

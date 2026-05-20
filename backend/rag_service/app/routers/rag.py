@@ -165,7 +165,8 @@ async def stream_rag_generation(
                         {
                             "chunk_id": r.get("chunk_id"),
                             "filename": r.get("filename"),
-                            "score": r.get("score")
+                            "score": r.get("score"),
+                            "content": r.get("content")
                         }
                         for r in allowed_results
                     ]
@@ -179,7 +180,9 @@ async def stream_rag_generation(
             )
 
             # Stream answer in chunks
-            for chunk in answer.split(" "):
+            chunk_size = 20
+            for i in range(0, len(answer), chunk_size):
+                chunk = answer[i:i + chunk_size]
                 yield json.dumps({
                     "type": "content",
                     "data": chunk

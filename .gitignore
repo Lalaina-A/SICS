@@ -84,3 +84,5 @@ nginx/certs/
 # Monitoring/Observability data
 prom_data/
 loki_data/
+
+.venv/

@@ -916,12 +916,13 @@ const ChatPage = () => {
                             backgroundColor: isMine
                               ? theme.palette.primary.main
                               : (theme.palette.mode === 'dark' ? '#2b2930' : '#f5f5f5'),
-                            color: isMine ? '#fff' : theme.palette.text.primary,
+                            color: isMine ? "#ffffff" : theme.palette.text.primary,
                             borderRadius: isMine ? '24px 24px 4px 24px' : '24px 24px 24px 4px',
                             boxShadow: 'none',
                             lineHeight: 1.5,
                             fontSize: '0.95rem',
                             wordBreak: 'break-word',
+                            whiteSpace: 'pre-wrap',
                           }}>
                             {msg.content}
                           </Box>
