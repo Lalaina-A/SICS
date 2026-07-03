@@ -45,7 +45,7 @@ import { useAuthStore } from '../store/authStore';
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface UserRow {
-  id: number;
+  id: string;
   username: string;
   email: string;
   role: 'USER' | 'MANAGER' | 'ADMIN';
@@ -53,6 +53,18 @@ interface UserRow {
   status: string;
   is_active: boolean;
   created_at: string;
+  employee_profile?: {
+    employee_id: string;
+    first_name: string;
+    last_name: string;
+    display_name?: string | null;
+    job_title?: string | null;
+    department?: string | null;
+    team?: string | null;
+    phone?: string | null;
+    office_location?: string | null;
+    hired_at?: string | null;
+  } | null;
 }
 
 interface CreateForm {
@@ -61,6 +73,16 @@ interface CreateForm {
   password: string;
   role: 'USER' | 'MANAGER' | 'ADMIN';
   clearance_level: 1 | 2 | 3 | 4;
+  employee_id: string;
+  first_name: string;
+  last_name: string;
+  display_name: string;
+  job_title: string;
+  department: string;
+  team: string;
+  phone: string;
+  office_location: string;
+  hired_at: string;
 }
 
 interface EditForm {
@@ -104,6 +126,16 @@ const EMPTY_CREATE: CreateForm = {
   password: '',
   role: 'USER',
   clearance_level: 1,
+  employee_id: '',
+  first_name: '',
+  last_name: '',
+  display_name: '',
+  job_title: '',
+  department: '',
+  team: '',
+  phone: '',
+  office_location: '',
+  hired_at: '',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -200,6 +232,13 @@ export default function UserManagement() {
   const showSnackbar = (message: string, severity: 'success' | 'error') =>
     setSnackbar({ open: true, message, severity });
 
+  const getEmployeeName = (row: UserRow) => {
+    const profile = row.employee_profile;
+    return profile?.display_name?.trim()
+      || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+      || row.username;
+  };
+
   const openEdit = (u: UserRow) => {
     setEditUser(u);
     setEditForm({ role: u.role, clearance_level: u.clearance_level });
@@ -216,11 +255,14 @@ export default function UserManagement() {
   const handleCreate = async () => {
     setCreateLoading(true);
     try {
-      const res = await api.post<UserRow>('/auth/admin/users', createForm);
+      const payload = Object.fromEntries(
+        Object.entries(createForm).filter(([, value]) => value !== '')
+      );
+      const res = await api.post<UserRow>('/auth/admin/users', payload);
       const createdUser = (res.data as any)?.data ?? res.data;
       setUsers(prev => [...prev, createdUser]);
       closeCreate();
-      showSnackbar(`User "${createdUser.username}" created successfully.`, 'success');
+      showSnackbar(`User "${getEmployeeName(createdUser)}" created successfully.`, 'success');
     } catch (err) {
       console.error('Failed to create user:', err);
       showSnackbar('Failed to create user. Please try again.', 'error');
@@ -388,8 +430,9 @@ export default function UserManagement() {
                       : '#f5f5f5',
                   }}
                 >
-                  <TableCell sx={{ fontWeight: 600 }}>User</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Employee</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>Department</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Role</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Clearance</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
@@ -419,11 +462,16 @@ export default function UserManagement() {
                               flexShrink: 0,
                             }}
                           >
-                            {row.username.charAt(0).toUpperCase()}
+                            {getEmployeeName(row).charAt(0).toUpperCase()}
                           </Avatar>
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {row.username}
-                          </Typography>
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                              {getEmployeeName(row)}
+                            </Typography>
+                            <Typography variant="caption" color="textSecondary">
+                              {row.employee_profile?.employee_id || row.username}
+                            </Typography>
+                          </Box>
                         </Box>
                       </TableCell>
 
@@ -432,6 +480,17 @@ export default function UserManagement() {
                         <Typography variant="body2" color="textSecondary">
                           {row.email}
                         </Typography>
+                      </TableCell>
+
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                          {row.employee_profile?.department || '-'}
+                        </Typography>
+                        {row.employee_profile?.job_title && (
+                          <Typography variant="caption" color="textSecondary">
+                            {row.employee_profile.job_title}
+                          </Typography>
+                        )}
                       </TableCell>
 
                       {/* Role chip */}
@@ -543,10 +602,10 @@ export default function UserManagement() {
       <Dialog
         open={createOpen}
         onClose={closeCreate}
-        maxWidth="xs"
+        maxWidth="sm"
         fullWidth
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>Create User</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Create Employee Account</DialogTitle>
 
         <DialogContent
           sx={{
@@ -556,54 +615,164 @@ export default function UserManagement() {
             pt: '12px !important',
           }}
         >
-          <TextField
-            label="Username"
-            value={createForm.username}
-            onChange={e => setCreateForm(f => ({ ...f, username: e.target.value }))}
-            required
-            fullWidth
-            size="small"
-            autoComplete="off"
-          />
-
-          <TextField
-            label="Email"
-            type="email"
-            value={createForm.email}
-            onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))}
-            required
-            fullWidth
-            size="small"
-            autoComplete="off"
-          />
-
-          <TextField
-            label="Password"
-            type={showPassword ? 'text' : 'password'}
-            value={createForm.password}
-            onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))}
-            required
-            fullWidth
-            size="small"
-            autoComplete="new-password"
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    size="small"
-                    edge="end"
-                    onClick={() => setShowPassword(v => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword
-                      ? <VisibilityOffIcon fontSize="small" />
-                      : <VisibilityIcon   fontSize="small" />
-                    }
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-          />
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="First name"
+                value={createForm.first_name}
+                onChange={e => setCreateForm(f => ({ ...f, first_name: e.target.value }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Last name"
+                value={createForm.last_name}
+                onChange={e => setCreateForm(f => ({ ...f, last_name: e.target.value }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Employee ID"
+                value={createForm.employee_id}
+                onChange={e => setCreateForm(f => ({ ...f, employee_id: e.target.value.toUpperCase() }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Display name"
+                value={createForm.display_name}
+                onChange={e => setCreateForm(f => ({ ...f, display_name: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Job title"
+                value={createForm.job_title}
+                onChange={e => setCreateForm(f => ({ ...f, job_title: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Department"
+                value={createForm.department}
+                onChange={e => setCreateForm(f => ({ ...f, department: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Team"
+                value={createForm.team}
+                onChange={e => setCreateForm(f => ({ ...f, team: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Office"
+                value={createForm.office_location}
+                onChange={e => setCreateForm(f => ({ ...f, office_location: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Phone"
+                value={createForm.phone}
+                onChange={e => setCreateForm(f => ({ ...f, phone: e.target.value }))}
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Hire date"
+                type="date"
+                value={createForm.hired_at}
+                onChange={e => setCreateForm(f => ({ ...f, hired_at: e.target.value }))}
+                fullWidth
+                size="small"
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Username"
+                value={createForm.username}
+                onChange={e => setCreateForm(f => ({ ...f, username: e.target.value }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Email"
+                type="email"
+                value={createForm.email}
+                onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="off"
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField
+                label="Password"
+                type={showPassword ? 'text' : 'password'}
+                value={createForm.password}
+                onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))}
+                required
+                fullWidth
+                size="small"
+                autoComplete="new-password"
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        edge="end"
+                        onClick={() => setShowPassword(v => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword
+                          ? <VisibilityOffIcon fontSize="small" />
+                          : <VisibilityIcon   fontSize="small" />
+                        }
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Grid>
+          </Grid>
 
           <FormControl size="small" fullWidth>
             <InputLabel>Role</InputLabel>
@@ -655,7 +824,10 @@ export default function UserManagement() {
               createLoading ||
               !createForm.username.trim() ||
               !createForm.email.trim() ||
-              !createForm.password
+              !createForm.password ||
+              !createForm.employee_id.trim() ||
+              !createForm.first_name.trim() ||
+              !createForm.last_name.trim()
             }
             sx={{ minWidth: 88 }}
           >

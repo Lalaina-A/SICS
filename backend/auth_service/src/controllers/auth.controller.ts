@@ -90,13 +90,43 @@ class AuthController {
         return;
       }
 
-      const { username, email, password, role, clearance_level } = req.body;
+      const {
+        username,
+        email,
+        password,
+        role,
+        clearance_level,
+        employee_id,
+        first_name,
+        last_name,
+        display_name,
+        job_title,
+        department,
+        team,
+        phone,
+        office_location,
+        manager_id,
+        hired_at,
+      } = req.body;
       const result = await authService.register({
         username,
         email,
         password,
         role,
         clearance_level,
+        employee_profile: {
+          employee_id,
+          first_name,
+          last_name,
+          display_name,
+          job_title,
+          department,
+          team,
+          phone,
+          office_location,
+          manager_id,
+          hired_at,
+        },
       });
 
       await prisma.auditLog.create({
@@ -391,6 +421,7 @@ class AuthController {
           avatar_url: true,
           role: true,
           clearance_level: true,
+          employee_profile: true,
         },
       });
 
@@ -466,6 +497,7 @@ class AuthController {
           is_active: true,
           created_at: true,
           is_2fa_enabled: true,
+          employee_profile: true,
         },
       });
 
@@ -510,6 +542,7 @@ class AuthController {
           status: true,
           created_at: true,
           is_2fa_enabled: true,
+          employee_profile: true,
         },
       });
 
@@ -546,6 +579,7 @@ class AuthController {
           status: true,
           created_at: true,
           is_2fa_enabled: true,
+          employee_profile: true,
         },
       });
 
@@ -833,12 +867,16 @@ class AuthController {
         return;
       }
 
+      const requestedClearance = Number(req.body?.clearance_level);
+      const clearanceLevel = Number.isInteger(requestedClearance)
+        ? Math.min(Math.max(requestedClearance, 1), 4)
+        : this.determineClearanceLevelForRole(rawRole as Role);
+
       const updated = await prisma.user.update({
         where: { id: userId },
         data: {
           role: rawRole as Role,
-          // Update clearance_level based on new role
-          clearance_level: this.determineClearanceLevelForRole(rawRole as Role),
+          clearance_level: clearanceLevel,
         },
         select: {
           id: true,
@@ -847,6 +885,7 @@ class AuthController {
           avatar_url: true,
           role: true,
           clearance_level: true,
+          employee_profile: true,
         },
       });
 

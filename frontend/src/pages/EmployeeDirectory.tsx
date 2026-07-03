@@ -16,13 +16,23 @@ import SearchIcon from '@mui/icons-material/Search';
 import api from '../api/client';
 
 interface Employee {
-    id: number;
+    id: string;
     username: string;
     email: string;
     role: string;
     clearance_level: number;
     status: 'ONLINE' | 'OFFLINE' | 'AWAY';
     avatar_url: string | null;
+    employee_profile?: {
+        employee_id: string;
+        first_name: string;
+        last_name: string;
+        display_name?: string | null;
+        job_title?: string | null;
+        department?: string | null;
+        team?: string | null;
+        office_location?: string | null;
+    } | null;
 }
 
 export default function EmployeeDirectory() {
@@ -52,10 +62,29 @@ export default function EmployeeDirectory() {
         fetchEmployees();
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const filteredEmployees = employees.filter(emp =>
-        emp.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        emp.role.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const getEmployeeName = (emp: Employee) => {
+        const profile = emp.employee_profile;
+        return profile?.display_name?.trim()
+            || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+            || emp.username;
+    };
+
+    const filteredEmployees = employees.filter(emp => {
+        const profile = emp.employee_profile;
+        const haystack = [
+            getEmployeeName(emp),
+            emp.username,
+            emp.email,
+            emp.role,
+            profile?.employee_id,
+            profile?.job_title,
+            profile?.department,
+            profile?.team,
+            profile?.office_location,
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        return haystack.includes(searchQuery.toLowerCase());
+    });
 
     const getRoleColor = (role: string) => {
         switch (role) {
@@ -81,7 +110,7 @@ export default function EmployeeDirectory() {
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
                 <Typography variant="h5" sx={{ fontWeight: 700 }}>Employee Directory</Typography>
                 <TextField
-                    placeholder="Search by name or role..."
+                    placeholder="Search employees..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     size="small"
@@ -168,7 +197,7 @@ export default function EmployeeDirectory() {
                                                 fontWeight: 700,
                                             }}
                                         >
-                                            {!emp.avatar_url && emp.username.charAt(0).toUpperCase()}
+                                            {!emp.avatar_url && getEmployeeName(emp).charAt(0).toUpperCase()}
                                         </Avatar>
                                         {/* Status indicator dot */}
                                         <Box
@@ -186,7 +215,11 @@ export default function EmployeeDirectory() {
                                     </Box>
 
                                     <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5, textAlign: 'center' }}>
-                                        {emp.username}
+                                        {getEmployeeName(emp)}
+                                    </Typography>
+
+                                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1, textAlign: 'center', minHeight: 22 }}>
+                                        {emp.employee_profile?.job_title || emp.employee_profile?.department || emp.email}
                                     </Typography>
 
                                     {/* Role badge + Clearance badge */}
@@ -218,6 +251,13 @@ export default function EmployeeDirectory() {
                                             L{emp.clearance_level}
                                         </Box>
                                     </Box>
+
+                                    <Typography variant="caption" color="text.secondary" sx={{ mb: 2, textAlign: 'center' }}>
+                                        {[
+                                            emp.employee_profile?.employee_id,
+                                            emp.employee_profile?.department,
+                                        ].filter(Boolean).join(' | ') || emp.email}
+                                    </Typography>
 
                                     <Button
                                         variant="outlined"

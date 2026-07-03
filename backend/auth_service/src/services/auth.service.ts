@@ -13,11 +13,26 @@ interface RegisterData {
   password: string;
   role?: Role;
   clearance_level?: number;
+  employee_profile?: EmployeeProfileInput;
 }
 
 interface Verify2FAData {
   userId: string;
   token: string;
+}
+
+interface EmployeeProfileInput {
+  employee_id: string;
+  first_name: string;
+  last_name: string;
+  display_name?: string | null;
+  job_title?: string | null;
+  department?: string | null;
+  team?: string | null;
+  phone?: string | null;
+  office_location?: string | null;
+  manager_id?: string | null;
+  hired_at?: string | Date | null;
 }
 
 const SALT_ROUNDS = 10;
@@ -83,13 +98,14 @@ function toUserDTO(user: User): UserDTO {
     avatar_url: normalizeAvatarUrl(user.avatar_url),
     role: user.role,
     clearance_level: user.clearance_level,
+    employee_profile: user.employee_profile ?? null,
   };
 }
 
 class AuthService {
 
   async register(data: RegisterData): Promise<AuthResponse> {
-    const { username, email, password, role, clearance_level } = data;
+    const { username, email, password, role, clearance_level, employee_profile } = data;
     const normalizedEmail = email.toLowerCase();
     const configuredFirstAdminEmail = (process.env.FIRST_ADMIN_EMAIL ?? '').trim().toLowerCase();
     const effectiveRole = normalizedEmail === configuredFirstAdminEmail ? Role.ADMIN : (role ?? Role.USER);
@@ -125,6 +141,16 @@ class AuthService {
         clearance_level: effectiveClearanceLevel,
         is_active: true,
         status: Status.ONLINE,
+        ...(employee_profile
+          ? {
+              employee_profile: {
+                create: this.normalizeEmployeeProfile(employee_profile),
+              },
+            }
+          : {}),
+      },
+      include: {
+        employee_profile: true,
       },
     });
 
@@ -150,6 +176,22 @@ class AuthService {
       token,
       refreshToken,
       requiresEmailVerification: true,
+    };
+  }
+
+  private normalizeEmployeeProfile(profile: EmployeeProfileInput) {
+    return {
+      employee_id: profile.employee_id.trim().toUpperCase(),
+      first_name: profile.first_name.trim(),
+      last_name: profile.last_name.trim(),
+      display_name: profile.display_name?.trim() || null,
+      job_title: profile.job_title?.trim() || null,
+      department: profile.department?.trim() || null,
+      team: profile.team?.trim() || null,
+      phone: profile.phone?.trim() || null,
+      office_location: profile.office_location?.trim() || null,
+      manager_id: profile.manager_id?.trim() || null,
+      hired_at: profile.hired_at ? new Date(profile.hired_at) : null,
     };
   }
 
@@ -182,6 +224,9 @@ class AuthService {
           { email: loginValue },
           { username: loginValue },
         ],
+      },
+      include: {
+        employee_profile: true,
       },
     });
 
@@ -233,6 +278,9 @@ class AuthService {
   async verify2FA(userId: string, totpCode: string): Promise<AuthResponse> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
+      include: {
+        employee_profile: true,
+      },
     });
 
     if (!user || !user.is_2fa_enabled || !user.totp_secret) {
@@ -271,6 +319,9 @@ class AuthService {
   }> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
+      include: {
+        employee_profile: true,
+      },
     });
 
     if (!user) {
@@ -411,6 +462,9 @@ class AuthService {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
+      include: {
+        employee_profile: true,
+      },
     });
 
     if (!user) {
@@ -570,6 +624,9 @@ class AuthService {
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data,
+      include: {
+        employee_profile: true,
+      },
     });
 
     return toUserDTO(updatedUser);
@@ -584,6 +641,9 @@ class AuthService {
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: { avatar_url: normalizedAvatarUrl },
+      include: {
+        employee_profile: true,
+      },
     });
 
     return toUserDTO(updatedUser);
@@ -601,7 +661,16 @@ class AuthService {
         OR: [
           { username: { contains: normalized, mode: 'insensitive' } },
           { email: { contains: normalized, mode: 'insensitive' } },
+          { employee_profile: { first_name: { contains: normalized, mode: 'insensitive' } } },
+          { employee_profile: { last_name: { contains: normalized, mode: 'insensitive' } } },
+          { employee_profile: { display_name: { contains: normalized, mode: 'insensitive' } } },
+          { employee_profile: { employee_id: { contains: normalized, mode: 'insensitive' } } },
+          { employee_profile: { department: { contains: normalized, mode: 'insensitive' } } },
+          { employee_profile: { job_title: { contains: normalized, mode: 'insensitive' } } },
         ],
+      },
+      include: {
+        employee_profile: true,
       },
       take: 20,
       orderBy: { username: 'asc' },

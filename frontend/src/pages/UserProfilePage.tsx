@@ -6,16 +6,31 @@ import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import SecurityIcon from '@mui/icons-material/Security';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChatIcon from '@mui/icons-material/Chat';
+import BusinessIcon from '@mui/icons-material/Business';
+import WorkIcon from '@mui/icons-material/Work';
+import PlaceIcon from '@mui/icons-material/Place';
 import api from '../api/client';
 
 interface UserProfile {
-    id: number;
+    id: string;
     username: string;
     email?: string;
     role: string;
     clearance_level: number;
     status: 'ONLINE' | 'OFFLINE' | 'AWAY';
     avatar_url: string | null;
+    employee_profile?: {
+        employee_id: string;
+        first_name: string;
+        last_name: string;
+        display_name?: string | null;
+        job_title?: string | null;
+        department?: string | null;
+        team?: string | null;
+        phone?: string | null;
+        office_location?: string | null;
+        hired_at?: string | null;
+    } | null;
 }
 
 export default function UserProfilePage() {
@@ -63,6 +78,14 @@ export default function UserProfilePage() {
     const getStatusLabel = (status?: string) => {
         if (!status) return 'Unknown';
         return status.charAt(0) + status.slice(1).toLowerCase();
+    };
+
+    const getDisplayName = () => {
+        const profile = profileData?.employee_profile;
+        return profile?.display_name?.trim()
+            || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+            || profileData?.username
+            || 'User';
     };
 
     return (
@@ -143,7 +166,7 @@ export default function UserProfilePage() {
                                 }}
                             >
                                 {!profileData?.avatar_url && (
-                                    profileData?.username?.charAt(0).toUpperCase() ?? 'U'
+                                    getDisplayName().charAt(0).toUpperCase()
                                 )}
                             </Avatar>
                             <Box
@@ -161,7 +184,10 @@ export default function UserProfilePage() {
                             />
                         </Box>
 
-                        <Typography variant="h6">{profileData?.username}</Typography>
+                        <Typography variant="h6" sx={{ textAlign: 'center' }}>{getDisplayName()}</Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+                            {profileData?.employee_profile?.job_title || profileData?.employee_profile?.department || profileData?.username}
+                        </Typography>
 
                         {/* Role + Clearance badges */}
                         <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -221,10 +247,10 @@ export default function UserProfilePage() {
                         }}
                         elevation={0}
                     >
-                        <Typography variant="h6" sx={{ mb: 4, fontWeight: 700 }}>Public Information</Typography>
+                        <Typography variant="h6" sx={{ mb: 4, fontWeight: 700 }}>Employee Information</Typography>
 
                         <Grid container spacing={3} sx={{ maxWidth: 800 }}>
-                            {/* Username */}
+                            {/* Employee identity */}
                             <Grid item xs={12} md={6}>
                                 <Paper
                                     sx={{
@@ -242,10 +268,99 @@ export default function UserProfilePage() {
                                     <BadgeIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
                                     <Box>
                                         <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                                            Username
+                                            Employee
                                         </Typography>
                                         <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                                            {profileData?.username}
+                                            {getDisplayName()}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            {profileData?.employee_profile?.employee_id || profileData?.username}
+                                        </Typography>
+                                    </Box>
+                                </Paper>
+                            </Grid>
+
+                            {/* Job title */}
+                            <Grid item xs={12} md={6}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
+                                    <WorkIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
+                                    <Box>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Position
+                                        </Typography>
+                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                                            {profileData?.employee_profile?.job_title || 'Not specified'}
+                                        </Typography>
+                                    </Box>
+                                </Paper>
+                            </Grid>
+
+                            {/* Department */}
+                            <Grid item xs={12} md={6}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
+                                    <BusinessIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
+                                    <Box>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Department
+                                        </Typography>
+                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                                            {profileData?.employee_profile?.department || 'Not specified'}
+                                        </Typography>
+                                        {profileData?.employee_profile?.team && (
+                                            <Typography variant="body2" color="text.secondary">
+                                                {profileData.employee_profile.team}
+                                            </Typography>
+                                        )}
+                                    </Box>
+                                </Paper>
+                            </Grid>
+
+                            {/* Location */}
+                            <Grid item xs={12} md={6}>
+                                <Paper
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '12px',
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: 2,
+                                        bgcolor: theme.palette.mode === 'dark'
+                                            ? 'rgba(255,255,255,0.02)'
+                                            : 'rgba(0,0,0,0.01)',
+                                    }}
+                                    elevation={0}
+                                >
+                                    <PlaceIcon sx={{ color: theme.palette.primary.main, mt: 0.5 }} />
+                                    <Box>
+                                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                                            Office
+                                        </Typography>
+                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                                            {profileData?.employee_profile?.office_location || 'Not specified'}
                                         </Typography>
                                     </Box>
                                 </Paper>

@@ -30,6 +30,21 @@ export type User = {
   totp_secret?: string | null;
   backup_codes_hash?: string | null;
   status: Status;
+  employee_profile?: {
+    id: string;
+    user_id: string;
+    employee_id: string;
+    first_name: string;
+    last_name: string;
+    display_name?: string | null;
+    job_title?: string | null;
+    department?: string | null;
+    team?: string | null;
+    phone?: string | null;
+    office_location?: string | null;
+    manager_id?: string | null;
+    hired_at?: Date | string | null;
+  } | null;
 };
 
 const prisma = new PrismaClient({

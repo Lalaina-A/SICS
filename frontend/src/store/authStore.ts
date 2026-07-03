@@ -2,7 +2,7 @@ import { create } from "zustand";
 import api from "../api/client";
 
 export interface AuthUser {
-  id: number;
+  id: string;
   email: string;
   username: string;
   role: "USER" | "MANAGER" | "ADMIN";
@@ -10,6 +10,19 @@ export interface AuthUser {
   totp_enabled: boolean;
   avatar?: string;
   avatar_url?: string | null;
+  employee_profile?: {
+    employee_id: string;
+    first_name: string;
+    last_name: string;
+    display_name?: string | null;
+    job_title?: string | null;
+    department?: string | null;
+    team?: string | null;
+    phone?: string | null;
+    office_location?: string | null;
+    manager_id?: string | null;
+    hired_at?: string | null;
+  } | null;
 }
 
 interface AuthState {

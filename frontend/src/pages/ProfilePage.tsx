@@ -243,7 +243,15 @@ export default function ProfilePage() {
   };
 
   // ── Derived helpers ────────────────────────────────────────────────────────
-  const avatarInitial = user?.username?.charAt(0).toUpperCase() ?? "U";
+  const employeeName =
+    user?.employee_profile?.display_name?.trim() ||
+    [user?.employee_profile?.first_name, user?.employee_profile?.last_name]
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    user?.username ||
+    "User";
+  const avatarInitial = employeeName.charAt(0).toUpperCase();
 
   const infoCardSx = {
     p: 2.5,
@@ -339,9 +347,11 @@ export default function ProfilePage() {
             />
           </Box>
 
-          <Typography variant="h6">{user?.username || "User"}</Typography>
+          <Typography variant="h6" sx={{ textAlign: "center" }}>
+            {employeeName}
+          </Typography>
           <Typography variant="body2" color="text.secondary">
-            {user?.email || "user@example.com"}
+            {user?.employee_profile?.job_title || user?.email || "user@example.com"}
           </Typography>
           <Box sx={{ mt: 2, display: "flex", gap: 1 }}>
             <Box
@@ -685,6 +695,103 @@ export default function ProfilePage() {
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 600 }}>
                     Level {user?.clearance_level || "1"}
+                  </Typography>
+                </Box>
+              </Paper>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Paper sx={infoCardSx} elevation={0}>
+                <BadgeIcon
+                  sx={{
+                    color: theme.palette.primary.main,
+                    mt: 0.5,
+                  }}
+                />
+                <Box>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                    gutterBottom
+                  >
+                    Employee ID
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                    {user?.employee_profile?.employee_id || "N/A"}
+                  </Typography>
+                </Box>
+              </Paper>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Paper sx={infoCardSx} elevation={0}>
+                <PersonIcon
+                  sx={{
+                    color: theme.palette.primary.main,
+                    mt: 0.5,
+                  }}
+                />
+                <Box>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                    gutterBottom
+                  >
+                    Position
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                    {user?.employee_profile?.job_title || "N/A"}
+                  </Typography>
+                </Box>
+              </Paper>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Paper sx={infoCardSx} elevation={0}>
+                <VerifiedUserIcon
+                  sx={{
+                    color: theme.palette.primary.main,
+                    mt: 0.5,
+                  }}
+                />
+                <Box>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                    gutterBottom
+                  >
+                    Department
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                    {user?.employee_profile?.department || "N/A"}
+                  </Typography>
+                  {user?.employee_profile?.team && (
+                    <Typography variant="body2" color="text.secondary">
+                      {user.employee_profile.team}
+                    </Typography>
+                  )}
+                </Box>
+              </Paper>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Paper sx={infoCardSx} elevation={0}>
+                <KeyIcon
+                  sx={{
+                    color: theme.palette.primary.main,
+                    mt: 0.5,
+                  }}
+                />
+                <Box>
+                  <Typography
+                    variant="subtitle2"
+                    color="text.secondary"
+                    gutterBottom
+                  >
+                    Office
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                    {user?.employee_profile?.office_location || "N/A"}
                   </Typography>
                 </Box>
               </Paper>

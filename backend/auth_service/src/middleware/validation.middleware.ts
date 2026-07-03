@@ -77,6 +77,26 @@ export const schemas = {
       .required(),
     role: Joi.string().valid('ADMIN', 'MANAGER', 'USER').optional(),
     clearance_level: Joi.number().integer().min(1).max(4).optional(),
+    employee_id: Joi.string()
+      .trim()
+      .uppercase()
+      .min(2)
+      .max(40)
+      .pattern(/^[A-Z0-9._-]+$/)
+      .required()
+      .messages({
+        'string.pattern.base': 'Employee ID must only contain letters, numbers, dots, underscores, or dashes',
+      }),
+    first_name: Joi.string().trim().min(1).max(80).required(),
+    last_name: Joi.string().trim().min(1).max(80).required(),
+    display_name: Joi.string().trim().max(160).allow('', null).optional(),
+    job_title: Joi.string().trim().max(120).allow('', null).optional(),
+    department: Joi.string().trim().max(120).allow('', null).optional(),
+    team: Joi.string().trim().max(120).allow('', null).optional(),
+    phone: Joi.string().trim().max(40).allow('', null).optional(),
+    office_location: Joi.string().trim().max(120).allow('', null).optional(),
+    manager_id: Joi.string().trim().uuid().allow('', null).optional(),
+    hired_at: Joi.date().iso().allow(null).optional(),
   }),
 
   // User login validation (accepts email or username in `email` field)
