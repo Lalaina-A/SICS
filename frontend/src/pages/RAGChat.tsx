@@ -21,8 +21,9 @@ import {
   Alert,
   Tooltip,
   Divider,
+  useMediaQuery,
 } from "@mui/material";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import ChatBubbleIcon from "@mui/icons-material/ChatBubble";
 import SendIcon from "@mui/icons-material/Send";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
@@ -30,6 +31,8 @@ import IosShareIcon from "@mui/icons-material/IosShare";
 import AddIcon from "@mui/icons-material/Add";
 import ChatIcon from "@mui/icons-material/Chat";
 import DeleteIcon from "@mui/icons-material/Delete";
+import MenuIcon from "@mui/icons-material/Menu";
+import DescriptionIcon from "@mui/icons-material/Description";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 
@@ -59,10 +62,13 @@ interface Channel {
 const RAGChat = () => {
   const theme = useTheme();
   const { user } = useAuthStore();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
   // ─── Session Management ──────────────────────────────────────────────────
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const sessionsLoadedRef = useRef(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -71,7 +77,9 @@ const RAGChat = () => {
     try {
       const raw = typeof window !== "undefined" ? localStorage.getItem(key) : null;
       if (raw) loadedSessions = JSON.parse(raw);
-    } catch (e) {}
+    } catch {}
+
+    sessionsLoadedRef.current = true;
 
     if (loadedSessions.length > 0) {
       setSessions(loadedSessions);
@@ -83,7 +91,7 @@ const RAGChat = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const createNewSession = () => {
+  const createNewSession = useCallback(() => {
     const newSession: ChatSession = {
       id: Date.now().toString(),
       name: "New Chat",
@@ -97,14 +105,15 @@ const RAGChat = () => {
     };
     setSessions((prev) => [newSession, ...prev]);
     setCurrentSessionId(newSession.id);
-  };
+    if (isMobile) setSidebarOpen(false);
+  }, [isMobile]);
 
   const deleteSession = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setSessions((prev) => {
       const filtered = prev.filter((s) => s.id !== id);
       if (filtered.length === 0) {
-        return filtered; // useEffect will catch this and create a new session
+        return filtered;
       }
       if (currentSessionId === id) {
         setCurrentSessionId(filtered[0].id);
@@ -114,11 +123,10 @@ const RAGChat = () => {
   };
 
   useEffect(() => {
-    if (sessions.length === 0 && user?.id) {
+    if (sessionsLoadedRef.current && sessions.length === 0 && user?.id) {
       createNewSession();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessions.length, user?.id]);
+  }, [sessions.length, user?.id, createNewSession]);
 
   const messages = useMemo(() => {
     return sessions.find((s) => s.id === currentSessionId)?.messages || [];
@@ -266,9 +274,10 @@ const RAGChat = () => {
                 const last = next[next.length - 1];
                 if (last?.role === "assistant" && last.streaming) {
                   const chunk = event.data as string;
+                  const needsSpace = last.content.length > 0 && !last.content.endsWith(" ") && !chunk.startsWith(" ");
                   next[next.length - 1] = {
                     ...last,
-                    content: last.content + chunk,
+                    content: last.content + (needsSpace ? " " : "") + chunk,
                   };
                 }
                 return next;
@@ -396,6 +405,19 @@ const RAGChat = () => {
         position: "relative",
       }}
     >
+      {/* Mobile sidebar backdrop */}
+      {isMobile && sidebarOpen && (
+        <Box
+          onClick={() => setSidebarOpen(false)}
+          sx={{
+            position: "fixed",
+            inset: 0,
+            bgcolor: "rgba(0,0,0,0.5)",
+            zIndex: theme.zIndex.drawer,
+          }}
+        />
+      )}
+
       {/* Sidebar for chat history */}
       <Box
         sx={{
@@ -404,6 +426,17 @@ const RAGChat = () => {
           display: "flex",
           flexDirection: "column",
           backgroundColor: theme.palette.background.paper,
+          ...(isMobile
+            ? {
+                position: "fixed",
+                left: 0,
+                top: 0,
+                bottom: 0,
+                zIndex: theme.zIndex.drawer + 1,
+                transform: sidebarOpen ? "translateX(0)" : "translateX(-260px)",
+                transition: "transform 220ms cubic-bezier(0.2, 0, 0, 1)",
+              }
+            : {}),
         }}
       >
         <Box sx={{ p: 2 }}>
@@ -424,7 +457,10 @@ const RAGChat = () => {
             <ListItem key={session.id} disablePadding sx={{ mb: 0.5 }}>
               <ListItemButton
                 selected={currentSessionId === session.id}
-                onClick={() => setCurrentSessionId(session.id)}
+                onClick={() => {
+                  setCurrentSessionId(session.id);
+                  if (isMobile) setSidebarOpen(false);
+                }}
                 sx={{
                   borderRadius: "10px",
                   "&.Mui-selected": {
@@ -457,7 +493,7 @@ const RAGChat = () => {
       {/* Main chat area */}
       <Box
         sx={{
-          p: 3,
+          p: isMobile ? 1.5 : 3,
           display: "flex",
           flexDirection: "column",
           flex: 1,
@@ -484,12 +520,24 @@ const RAGChat = () => {
       />
 
       {/* Header */}
-      <Box sx={{ mb: 4, position: "relative", zIndex: 1 }}>
+      <Box sx={{ mb: isMobile ? 2 : 4, position: "relative", zIndex: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+          {isMobile && (
+            <IconButton
+              onClick={() => setSidebarOpen(true)}
+              sx={{
+                border: 1,
+                borderColor: "divider",
+                borderRadius: "12px",
+              }}
+            >
+              <MenuIcon />
+            </IconButton>
+          )}
           <Box
             sx={{
-              width: 56,
-              height: 56,
+              width: isMobile ? 40 : 56,
+              height: isMobile ? 40 : 56,
               borderRadius: "16px",
               backgroundColor: theme.palette.primary.main,
               display: "flex",
@@ -502,11 +550,11 @@ const RAGChat = () => {
                   : "0 4px 16px rgba(103, 80, 164, 0.2)",
             }}
           >
-            <SmartToyIcon sx={{ fontSize: 28 }} />
+            <SmartToyIcon sx={{ fontSize: isMobile ? 22 : 28 }} />
           </Box>
           <Box>
             <Typography
-              variant="h5"
+              variant={isMobile ? "h6" : "h5"}
               fontWeight="700"
               sx={{
                 color: theme.palette.text.primary,
@@ -581,28 +629,50 @@ const RAGChat = () => {
               const isCompleted = isAssistant && !msg.streaming;
               const isHovered = hoveredMessageIndex === index;
 
-              // Truncate filename to 24 chars for source chips
+              // Source chips with content preview
               const sourceChips =
                 isAssistant && msg.sources && msg.sources.length > 0
                   ? msg.sources.map((source, i) => {
                       const name =
-                        source.filename.length > 24
-                          ? `${source.filename.slice(0, 24)}…`
+                        source.filename.length > 28
+                          ? `${source.filename.slice(0, 28)}…`
                           : source.filename;
-                      const label =
-                        source.score != null
-                          ? `${name} · ${(source.score * 100).toFixed(0)}%`
-                          : name;
+                      const snippet = source.content
+                        ? source.content.length > 120
+                          ? source.content.slice(0, 120) + "…"
+                          : source.content
+                        : null;
+                      const tooltipContent = snippet ? (
+                        <Box sx={{ maxWidth: 320 }}>
+                          <Typography variant="caption" fontWeight={700} display="block" sx={{ mb: 0.5 }}>
+                            {source.filename}
+                          </Typography>
+                          <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                            {snippet}
+                          </Typography>
+                        </Box>
+                      ) : source.filename;
                       return (
-                        <Tooltip key={source.chunk_id ?? i} title={source.content ?? "No content preview"} placement="top" arrow>
+                        <Tooltip key={source.chunk_id ?? i} title={tooltipContent} placement="top" arrow>
                           <Chip
-                            label={label}
+                            icon={<DescriptionIcon sx={{ fontSize: 14 }} />}
+                            label={
+                              <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                                <span>{name}</span>
+                                {source.score != null && (
+                                  <span style={{ opacity: 0.6, fontSize: "0.6rem" }}>
+                                    · {(source.score * 100).toFixed(0)}%
+                                  </span>
+                                )}
+                              </Box>
+                            }
                             size="small"
                             variant="outlined"
                             sx={{
                               fontSize: "0.68rem",
-                              height: 20,
-                              borderRadius: "6px",
+                              height: 24,
+                              borderRadius: "8px",
+                              "& .MuiChip-icon": { color: "text.secondary" },
                             }}
                           />
                         </Tooltip>
@@ -660,22 +730,46 @@ const RAGChat = () => {
                       }}
                     >
                       {msg.content}
-                      {msg.streaming && (
-                        <Box
-                          component="span"
-                          sx={{
-                            display: "inline-block",
-                            ml: "1px",
-                            "@keyframes ragCursorBlink": {
-                              "0%, 100%": { opacity: 1 },
-                              "50%": { opacity: 0 },
-                            },
-                            animation: "ragCursorBlink 1s step-end infinite",
-                          }}
-                        >
-                          ▋
-                        </Box>
-                      )}
+                    {msg.streaming && !msg.content && (
+                      <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", py: 0.5 }}>
+                        {[0, 1, 2].map((i) => (
+                          <Box
+                            key={i}
+                            sx={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: "50%",
+                              bgcolor: "text.secondary",
+                              animation: "ragDotBounce 1.4s ease-in-out infinite",
+                              animationDelay: `${i * 0.16}s`,
+                              "@keyframes ragDotBounce": {
+                                "0%, 80%, 100%": { opacity: 0.3, transform: "scale(0.8)" },
+                                "40%": { opacity: 1, transform: "scale(1)" },
+                              },
+                            }}
+                          />
+                        ))}
+                        <Typography variant="caption" color="text.secondary" sx={{ ml: 0.75, fontStyle: "italic" }}>
+                          Thinking…
+                        </Typography>
+                      </Box>
+                    )}
+                    {msg.streaming && msg.content && (
+                      <Box
+                        component="span"
+                        sx={{
+                          display: "inline-block",
+                          ml: "1px",
+                          "@keyframes ragCursorBlink": {
+                            "0%, 100%": { opacity: 1 },
+                            "50%": { opacity: 0 },
+                          },
+                          animation: "ragCursorBlink 1s step-end infinite",
+                        }}
+                      >
+                        ▋
+                      </Box>
+                    )}
                     </Typography>
 
                     {/* Confidence */}

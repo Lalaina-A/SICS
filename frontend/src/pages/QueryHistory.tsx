@@ -1,7 +1,4 @@
 import {
-  Container,
-  Paper,
-  Box,
   Typography,
   Table,
   TableBody,
@@ -9,10 +6,9 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  CircularProgress,
+  TablePagination,
   Grid,
-  Card,
-  CardContent,
+  Paper,
   MenuItem,
   Select,
   FormControl,
@@ -23,6 +19,13 @@ import { useState, useEffect } from "react";
 import HistoryIcon from "@mui/icons-material/History";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
+import {
+  SicsPageContainer,
+  SicsSectionHeader,
+  SicsStatCard,
+  SicsLoadingState,
+  SicsEmptyState,
+} from "../components/sics";
 
 interface RecentGap {
   query: string;
@@ -54,6 +57,9 @@ export default function QueryHistory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   useEffect(() => {
     if (user) {
       fetchData(days);
@@ -82,121 +88,85 @@ export default function QueryHistory() {
 
   const recentGaps: RecentGap[] = gapData?.recent_gaps ?? [];
 
+  const paginatedGaps = recentGaps.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage,
+  );
+
   const statCards = summary
     ? [
-        { label: "Total Queries", value: summary.total_queries },
-        { label: "Gap Queries", value: summary.gap_queries },
-        {
-          label: "Gap %",
-          value: `${summary.gap_percentage.toFixed(1)}%`,
-        },
-        {
-          label: "Avg Confidence",
-          value: `${(summary.avg_confidence * 100).toFixed(1)}%`,
-        },
+        { label: "Total Queries", value: summary.total_queries, color: "#58a6ff" },
+        { label: "Gap Queries", value: summary.gap_queries, color: "#f85149" },
+        { label: "Gap %", value: `${summary.gap_percentage.toFixed(1)}%`, color: "#d29922" },
+        { label: "Avg Confidence", value: `${(summary.avg_confidence * 100).toFixed(1)}%`, color: "#3fb950" },
       ]
     : [];
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      {/* Header row */}
-      <Box
-        sx={{
-          mb: 3,
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Box>
-          <Typography
-            variant="h4"
-            component="h1"
-            sx={{ display: "flex", alignItems: "center", gap: 1 }}
-          >
-            <HistoryIcon />
-            Query History
-          </Typography>
-          <Typography variant="body2" color="textSecondary">
-            Your RAG query activity and detected knowledge gaps
-          </Typography>
-        </Box>
+    <SicsPageContainer>
+      <SicsSectionHeader
+        title="Query History"
+        subtitle="Your RAG query activity and detected knowledge gaps"
+        icon={<HistoryIcon />}
+        action={
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel>Period</InputLabel>
+            <Select
+              value={String(days)}
+              label="Period"
+              onChange={(e: SelectChangeEvent) =>
+                setDays(Number(e.target.value))
+              }
+            >
+              <MenuItem value="7">Last 7 days</MenuItem>
+              <MenuItem value="30">Last 30 days</MenuItem>
+              <MenuItem value="90">Last 90 days</MenuItem>
+            </Select>
+          </FormControl>
+        }
+      />
 
-        <FormControl size="small" sx={{ minWidth: 140 }}>
-          <InputLabel>Period</InputLabel>
-          <Select
-            value={String(days)}
-            label="Period"
-            onChange={(e: SelectChangeEvent) => setDays(Number(e.target.value))}
-          >
-            <MenuItem value="7">Last 7 days</MenuItem>
-            <MenuItem value="30">Last 30 days</MenuItem>
-            <MenuItem value="90">Last 90 days</MenuItem>
-          </Select>
-        </FormControl>
-      </Box>
-
-      {/* Stat cards — render even while table is loading if we already have data */}
       {summary && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          {statCards.map(({ label, value }) => (
-            <Grid item xs={12} sm={6} md={3} key={label}>
-              <Card sx={{ borderRadius: 2, height: "100%" }}>
-                <CardContent>
-                  <Typography
-                    color="textSecondary"
-                    gutterBottom
-                    variant="body2"
-                  >
-                    {label}
-                  </Typography>
-                  <Typography variant="h5" fontWeight={600}>
-                    {value}
-                  </Typography>
-                </CardContent>
-              </Card>
+        <Grid container spacing={2}>
+          {statCards.map((card) => (
+            <Grid item xs={12} sm={6} md={3} key={card.label}>
+              <SicsStatCard
+                title={card.label}
+                value={card.value}
+                icon={<HistoryIcon />}
+                color={card.color}
+              />
             </Grid>
           ))}
         </Grid>
       )}
 
-      {/* Main content area */}
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}>
-          <CircularProgress />
-        </Box>
+        <SicsLoadingState />
       ) : error ? (
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
+        <Paper sx={{ p: 4, textAlign: "center" }}>
           <Typography color="error">
             Failed to load query history. Please try again later.
           </Typography>
         </Paper>
       ) : recentGaps.length === 0 ? (
-        <Paper sx={{ p: 6, textAlign: "center", borderRadius: 2 }}>
-          <HistoryIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
-          <Typography variant="h6" color="textSecondary" gutterBottom>
-            No gap queries found
-          </Typography>
-          <Typography variant="body2" color="textSecondary">
-            No knowledge gap queries were detected in the last {days} days.
-          </Typography>
-        </Paper>
+        <SicsEmptyState
+          icon={<HistoryIcon />}
+          title="No gap queries found"
+          description={`No knowledge gap queries were detected in the last ${days} days.`}
+        />
       ) : (
-        <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
+        <TableContainer component={Paper}>
           <Table>
             <TableHead>
-              <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
-                <TableCell sx={{ fontWeight: 600 }}>Query</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>Gap Reason</TableCell>
-                <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                  Timestamp
-                </TableCell>
+              <TableRow>
+                <TableCell>Query</TableCell>
+                <TableCell>Gap Reason</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>Timestamp</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {recentGaps.map((gap, idx) => (
+              {paginatedGaps.map((gap, idx) => (
                 <TableRow key={idx} hover>
                   <TableCell sx={{ maxWidth: 480, wordBreak: "break-word" }}>
                     {gap.query}
@@ -209,8 +179,20 @@ export default function QueryHistory() {
               ))}
             </TableBody>
           </Table>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 25]}
+            component="div"
+            count={recentGaps.length}
+            rowsPerPage={rowsPerPage}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+          />
         </TableContainer>
       )}
-    </Container>
+    </SicsPageContainer>
   );
 }

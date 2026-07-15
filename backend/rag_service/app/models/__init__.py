@@ -30,6 +30,9 @@ class Document(Base):
     # Processing status
     status = Column(String(20), default="processing", nullable=False)  # processing, completed, failed
     error_message = Column(Text, nullable=True)
+    progress_current = Column(Integer, default=0, nullable=False)
+    progress_total = Column(Integer, default=0, nullable=False)
+    processing_phase = Column(String(50), nullable=True)  # extracting, chunking, embedding, indexing
     
     # Metadata
     source_url = Column(String(2048), nullable=True)

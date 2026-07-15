@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import Document, DocumentChunk
-from app.schemas import DocumentResponse, DocumentUploadRequest
+from app.schemas import ChunkResponse, DocumentResponse, DocumentUploadRequest
 from app.services import EmbeddingService, VectorSearchService
 from app.utils import DocumentProcessor
 from app.utils.auth import verify_jwt_token
@@ -60,6 +60,10 @@ async def list_documents(
                     clearance_level=doc.clearance_level,
                     status=doc.status,
                     chunk_count=chunk_count,
+                    progress_current=doc.progress_current or 0,
+                    progress_total=doc.progress_total or 0,
+                    processing_phase=doc.processing_phase,
+                    error_message=doc.error_message,
                     created_at=doc.created_at,
                 )
             )
@@ -168,6 +172,10 @@ async def get_document(
             clearance_level=doc.clearance_level,
             status=doc.status,
             chunk_count=chunk_count,
+            progress_current=doc.progress_current or 0,
+            progress_total=doc.progress_total or 0,
+            processing_phase=doc.processing_phase,
+            error_message=doc.error_message,
             created_at=doc.created_at,
         )
 
@@ -177,6 +185,51 @@ async def get_document(
         logger.error(f"Failed to get document: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve document"
+        )
+
+
+@router.get("/{doc_id}/chunks", response_model=List[ChunkResponse])
+async def list_document_chunks(
+    doc_id: str, db: Session = Depends(get_db), user_data: dict = Depends(verify_jwt_token)
+):
+    """List chunks for a document"""
+    try:
+        doc = db.query(Document).filter(Document.id == doc_id).first()
+        if not doc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+        if doc.clearance_level > user_data["clearance_level"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient clearance to access this document",
+            )
+
+        chunks = (
+            db.query(DocumentChunk)
+            .filter(DocumentChunk.document_id == doc_id)
+            .order_by(DocumentChunk.chunk_index)
+            .all()
+        )
+
+        return [
+            ChunkResponse(
+                id=c.id,
+                document_id=c.document_id,
+                content=c.content,
+                chunk_index=c.chunk_index,
+                char_count=c.char_count,
+                token_count=c.token_count,
+                created_at=c.created_at,
+            )
+            for c in chunks
+        ]
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to list chunks for document {doc_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve chunks"
         )
 
 
@@ -217,24 +270,47 @@ async def delete_document(
 
 
 async def _process_document_async(doc_id: str, file_path: str, db: Session, settings):
-    """Process document in background"""
-    try:
-        # Extract text
-        text_content, metadata = DocumentProcessor.extract_text(file_path)
+    """Process document in background without blocking the event loop"""
+    from app.database import SessionLocal
 
-        # Create chunks
-        chunks = DocumentProcessor.chunk_text(text_content)
+    task_db = SessionLocal()
+    try:
+        # Phase 1: Extract text (CPU-bound I/O) — offload to thread
+        doc = task_db.query(Document).filter(Document.id == doc_id).first()
+        if doc:
+            doc.processing_phase = "extracting"
+            doc.progress_current = 0
+            doc.progress_total = 0
+            task_db.commit()
+
+        text_content, metadata = await asyncio.to_thread(
+            DocumentProcessor.extract_text, file_path
+        )
+
+        # Phase 2: Chunking — offload to thread
+        if doc:
+            doc.processing_phase = "chunking"
+            task_db.commit()
+
+        chunks = await asyncio.to_thread(DocumentProcessor.chunk_text, text_content)
 
         # Get document from DB
-        doc = db.query(Document).filter(Document.id == doc_id).first()
+        doc = task_db.query(Document).filter(Document.id == doc_id).first()
         if not doc:
             logger.error(f"Document {doc_id} not found")
             return
 
-        # Create embeddings and index chunks
+        # Set total for progress tracking
+        total = len(chunks)
+        doc.progress_total = total
+        doc.progress_current = 0
+        doc.processing_phase = "embedding"
+        task_db.commit()
+
+        # Phase 3: Create embeddings and index chunks
         for chunk_idx, chunk_text in enumerate(chunks):
-            # Create embedding
-            embedding = embedding_service.embed(chunk_text)
+            # Create embedding (ML model inference) — offload to thread
+            embedding = await asyncio.to_thread(embedding_service.embed, chunk_text)
 
             # Create chunk metadata
             chunk_metadata = DocumentProcessor.create_chunk_metadata(
@@ -252,29 +328,37 @@ async def _process_document_async(doc_id: str, file_path: str, db: Session, sett
                 char_count=chunk_metadata["char_count"],
                 token_count=chunk_metadata["token_count"],
             )
-            db.add(db_chunk)
+            task_db.add(db_chunk)
 
-            # Index in vector store
-            vector_search.index_chunk(
-                chunk_id=chunk_metadata["chunk_id"], embedding=embedding, metadata=chunk_metadata
+            # Index in vector store (HTTP to Qdrant) — offload to thread
+            await asyncio.to_thread(
+                vector_search.index_chunk,
+                chunk_id=chunk_metadata["chunk_id"],
+                embedding=embedding,
+                metadata=chunk_metadata,
             )
 
-        db.commit()
+            # Update progress
+            doc.progress_current = chunk_idx + 1
+            task_db.commit()
 
-        # Update document status
+        # Mark complete
         doc.status = "completed"
-        db.commit()
+        doc.processing_phase = None
+        doc.progress_current = total
+        task_db.commit()
 
-        logger.info(f"✓ Document processed: {doc.filename} ({len(chunks)} chunks)")
+        logger.info(f"✓ Document processed: {doc.filename} ({total} chunks)")
 
     except Exception as e:
         logger.error(f"Failed to process document {doc_id}: {e}")
-        doc = db.query(Document).filter(Document.id == doc_id).first()
+        doc = task_db.query(Document).filter(Document.id == doc_id).first()
         if doc:
             doc.status = "failed"
             doc.error_message = str(e)
-            db.commit()
+            doc.processing_phase = None
+            task_db.commit()
     finally:
-        # Cleanup
+        task_db.close()
         if os.path.exists(file_path):
             os.remove(file_path)

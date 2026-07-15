@@ -129,10 +129,11 @@ export const Sidebar = ({
         flexShrink: 0,
         zIndex: theme.zIndex.drawer + 1,
         overflow: "hidden",
-        backgroundColor: theme.palette.mode === "dark" ? "#181818" : "#f8f9fa",
-        borderRight: `1px solid ${theme.palette.divider}`,
-        boxShadow:
-          theme.palette.mode === "dark"
+        bgcolor: "background.paper",
+        borderRight: 1,
+        borderColor: "divider",
+        boxShadow: (t) =>
+          t.palette.mode === "dark"
             ? "0 0 0 1px rgba(255,255,255,0.04), 16px 0 32px rgba(0,0,0,0.3)"
             : "0 0 0 1px rgba(0,0,0,0.05), 16px 0 32px rgba(0,0,0,0.08)",
         display: "flex",
@@ -142,9 +143,10 @@ export const Sidebar = ({
         backdropFilter: "blur(20px)",
       }}
     >
+      {/* Logo / Collapse header */}
       <Box
         sx={{
-          mb: 4,
+          mb: 3,
           px: isOpen ? 2 : 1,
           mt: 2,
           display: "flex",
@@ -168,23 +170,20 @@ export const Sidebar = ({
                 sx={{
                   width: 32,
                   height: 32,
-                  bgcolor: theme.palette.primary.main,
-                  fontSize: 16,
-                  transition: "all 0.3s cubic-bezier(0.2, 0, 0, 1)",
-                  boxShadow:
-                    theme.palette.mode === "dark"
-                      ? "0 2px 8px rgba(208,188,255,0.2)"
-                      : "0 2px 8px rgba(103,80,164,0.15)",
+                  bgcolor: "primary.main",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  transition: "all 0.2s ease",
                 }}
               >
                 {user?.username?.charAt(0).toUpperCase() || "U"}
               </Avatar>
               <Typography
                 variant="h6"
-                fontWeight="700"
+                fontWeight={700}
                 sx={{
-                  color: theme.palette.text.primary,
-                  letterSpacing: "-0.5px",
+                  color: "text.primary",
+                  letterSpacing: "-0.02em",
                   transition: "opacity 0.3s ease",
                 }}
               >
@@ -195,11 +194,11 @@ export const Sidebar = ({
             <IconButton
               onClick={handleDrawerToggle}
               sx={{
-                color: theme.palette.text.secondary,
+                color: "text.secondary",
                 transition: "all 0.3s ease",
                 "&:hover": {
                   transform: "rotate(90deg)",
-                  backgroundColor: theme.palette.action.hover,
+                  bgcolor: "action.hover",
                 },
               }}
             >
@@ -211,11 +210,11 @@ export const Sidebar = ({
           <IconButton
             onClick={handleDrawerToggle}
             sx={{
-              color: theme.palette.text.secondary,
+              color: "text.secondary",
               transition: "all 0.3s ease",
               "&:hover": {
                 transform: "rotate(-90deg)",
-                backgroundColor: theme.palette.action.hover,
+                bgcolor: "action.hover",
               },
             }}
           >
@@ -224,13 +223,16 @@ export const Sidebar = ({
         )}
       </Box>
 
+      {/* Navigation */}
       <List
         sx={{
-          gap: 1,
+          gap: 0.5,
           display: "flex",
           flexDirection: "column",
-          px: isOpen ? 2 : 1,
+          px: isOpen ? 1.5 : 1,
           flex: 1,
+          overflowY: "auto",
+          overflowX: "hidden",
         }}
       >
         {navItems.map((item) => {
@@ -240,37 +242,26 @@ export const Sidebar = ({
             <ListItemButton
               onClick={() => navigate(item.path)}
               sx={{
-                borderRadius: "100px",
-                minHeight: 48,
+                borderRadius: 1.5,
+                minHeight: 44,
                 justifyContent: isOpen ? "initial" : "center",
-                px: isOpen ? 2.5 : 1,
-                backgroundColor: isActive
-                  ? theme.palette.primary.main
-                  : "transparent",
-                color: isActive ? "#ffffff" : theme.palette.text.primary,
-                transition: "all 0.2s cubic-bezier(0.2, 0, 0, 1)",
+                px: isOpen ? 2 : 1,
+                bgcolor: isActive ? "primary.main" : "transparent",
+                color: isActive ? "primary.contrastText" : "text.primary",
+                transition: "all 0.15s ease",
                 position: "relative",
                 overflow: "hidden",
-                "&::before": {
-                  content: '""',
-                  position: "absolute",
-                  inset: 0,
-                  background: isActive
-                    ? "linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 100%)"
-                    : "none",
-                  pointerEvents: "none",
-                },
                 "&:hover": {
-                  transform: isActive ? "none" : "translateX(4px)",
-                  backgroundColor: isActive
-                    ? theme.palette.primary.dark
-                    : theme.palette.action.hover,
-                  boxShadow: isActive
-                    ? `0 4px 12px ${theme.palette.primary.main}40`
-                    : "none",
+                  transform: isActive ? "none" : "translateX(2px)",
+                  bgcolor: isActive ? "primary.dark" : "action.hover",
                 },
                 "&:active": {
                   transform: "scale(0.98)",
+                },
+                "&:focus-visible": {
+                  outline: "2px solid",
+                  outlineColor: "primary.main",
+                  outlineOffset: "2px",
                 },
               }}
             >
@@ -278,9 +269,8 @@ export const Sidebar = ({
                 sx={{
                   color: "inherit",
                   minWidth: 0,
-                  mr: isOpen ? 2 : 0,
+                  mr: isOpen ? 1.5 : 0,
                   justifyContent: "center",
-                  transition: "margin 0.2s ease",
                 }}
               >
                 {item.icon}
@@ -290,11 +280,7 @@ export const Sidebar = ({
                   primary={item.label}
                   primaryTypographyProps={{
                     fontWeight: isActive ? 600 : 500,
-                    fontSize: "0.95rem",
-                  }}
-                  sx={{
-                    opacity: isOpen ? 1 : 0,
-                    transition: "opacity 0.2s ease",
+                    fontSize: "0.875rem",
                   }}
                 />
               )}
@@ -319,23 +305,22 @@ export const Sidebar = ({
             <ListItemButton
               onClick={handleOpenLogoutDialog}
               sx={{
-                borderRadius: "100px",
-                minHeight: 48,
-                px: 2.5,
-                color: theme.palette.text.primary,
-                transition: "all 0.2s cubic-bezier(0.2, 0, 0, 1)",
+                borderRadius: 1.5,
+                minHeight: 44,
+                px: 2,
+                color: "text.primary",
+                transition: "all 0.15s ease",
                 "&:hover": {
-                  backgroundColor: theme.palette.action.hover,
-                  transform: "translateX(4px)",
+                  bgcolor: "action.hover",
                 },
               }}
             >
-              <ListItemIcon sx={{ color: "inherit", minWidth: 0, mr: 2 }}>
+              <ListItemIcon sx={{ color: "inherit", minWidth: 0, mr: 1.5 }}>
                 <LogoutIcon />
               </ListItemIcon>
               <ListItemText
                 primary="Logout"
-                primaryTypographyProps={{ fontWeight: 500, fontSize: "0.95rem" }}
+                primaryTypographyProps={{ fontWeight: 500, fontSize: "0.875rem" }}
               />
             </ListItemButton>
           ) : (
@@ -343,18 +328,19 @@ export const Sidebar = ({
               <ListItemButton
                 onClick={handleOpenLogoutDialog}
                 sx={{
-                  borderRadius: "100px",
-                  minHeight: 48,
+                  borderRadius: 1.5,
+                  minHeight: 44,
                   justifyContent: "center",
                   px: 1,
-                  color: theme.palette.text.primary,
+                  color: "text.primary",
                   "&:hover": {
-                    backgroundColor: theme.palette.action.hover,
-                    transform: "translateX(4px)",
+                    bgcolor: "action.hover",
                   },
                 }}
               >
-                <ListItemIcon sx={{ color: "inherit", minWidth: 0, mr: 0, justifyContent: "center" }}>
+                <ListItemIcon
+                  sx={{ color: "inherit", minWidth: 0, justifyContent: "center" }}
+                >
                   <LogoutIcon />
                 </ListItemIcon>
               </ListItemButton>
@@ -376,7 +362,11 @@ export const Sidebar = ({
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseLogoutDialog}>Cancel</Button>
-          <Button onClick={handleConfirmLogout} color="error" variant="contained">
+          <Button
+            onClick={handleConfirmLogout}
+            color="error"
+            variant="contained"
+          >
             Logout
           </Button>
         </DialogActions>

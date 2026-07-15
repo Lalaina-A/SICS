@@ -9,6 +9,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   Avatar,
   IconButton,
   Button,
@@ -27,6 +28,7 @@ import {
   Snackbar,
   InputAdornment,
   useTheme,
+  Grid,
 } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
@@ -152,6 +154,9 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState<string | null>(null);
 
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
   // ── Create dialog ────────────────────────────────────────────────────────
   const [createOpen,    setCreateOpen]    = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
@@ -231,6 +236,11 @@ export default function UserManagement() {
   // ── Helpers ───────────────────────────────────────────────────────────────
   const showSnackbar = (message: string, severity: 'success' | 'error') =>
     setSnackbar({ open: true, message, severity });
+
+  const paginatedUsers = users.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage,
+  );
 
   const getEmployeeName = (row: UserRow) => {
     const profile = row.employee_profile;
@@ -441,7 +451,7 @@ export default function UserManagement() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {users.map(row => {
+                {paginatedUsers.map(row => {
                   const roleColor  = ROLE_COLORS[row.role] ?? theme.palette.primary.main;
                   const clearance  = CLEARANCE[row.clearance_level];
                   const isSelf     = user.id === row.id;
@@ -593,6 +603,18 @@ export default function UserManagement() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 25]}
+            component="div"
+            count={users.length}
+            rowsPerPage={rowsPerPage}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+          />
         </Paper>
       )}
 

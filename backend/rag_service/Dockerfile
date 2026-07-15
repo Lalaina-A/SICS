@@ -47,6 +47,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglu1-mesa \
     libglib2.0-0 \
     libxext6 \
+    libxcb1 \
+    libxcb-render0 \
+    libxcb-shape0 \
+    libxcb-xfixes0 \
     libsm6 \
     libxrender1 \
     libgomp1 \

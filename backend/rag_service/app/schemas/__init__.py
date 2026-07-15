@@ -32,6 +32,24 @@ class DocumentResponse(BaseModel):
     clearance_level: int
     status: str
     chunk_count: Optional[int] = None
+    progress_current: int = 0
+    progress_total: int = 0
+    processing_phase: Optional[str] = None
+    error_message: Optional[str] = None
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class ChunkResponse(BaseModel):
+    """Chunk response"""
+    id: str
+    document_id: str
+    content: str
+    chunk_index: int
+    char_count: int
+    token_count: Optional[int] = None
     created_at: datetime
     
     class Config:

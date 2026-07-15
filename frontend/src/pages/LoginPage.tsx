@@ -20,30 +20,20 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const { login, verifyTOTP } = useAuthStore();
 
-  // Credentials step
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  // 2FA step
   const [totpCode, setTotpCode] = useState("");
   const [showTOTP, setShowTOTP] = useState(false);
-
-  // Shared UI state
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ── Step 1: email + password ───────────────────────────────────────────────
   const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
       await login(email, password);
-
-      // Inspect store state synchronously after the call resolves
       const { pendingTwoFA } = useAuthStore.getState();
-
       if (pendingTwoFA) {
         setShowTOTP(true);
       } else {
@@ -60,12 +50,10 @@ const LoginPage = () => {
     }
   };
 
-  // ── Step 2: TOTP code verification ────────────────────────────────────────
   const handleTOTPSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
     try {
       await verifyTOTP(totpCode);
       navigate("/dashboard");
@@ -80,7 +68,6 @@ const LoginPage = () => {
     }
   };
 
-  // Reset back to credentials form
   const handleBack = () => {
     useAuthStore.setState({ pendingTwoFA: false, twoFAToken: null });
     setShowTOTP(false);
@@ -88,15 +75,13 @@ const LoginPage = () => {
     setError("");
   };
 
-  // ── 2FA step UI ───────────────────────────────────────────────────────────
   if (showTOTP) {
     return (
       <Container
         maxWidth="sm"
         sx={{ display: "flex", alignItems: "center", minHeight: "100vh" }}
       >
-        <Paper elevation={3} sx={{ p: 4, width: "100%" }}>
-          {/* Header */}
+        <Paper sx={{ p: 4, width: "100%" }}>
           <Box
             sx={{
               display: "flex",
@@ -107,8 +92,8 @@ const LoginPage = () => {
           >
             <Box
               sx={{
-                width: 56,
-                height: 56,
+                width: 52,
+                height: 52,
                 borderRadius: "50%",
                 bgcolor: "primary.main",
                 display: "flex",
@@ -117,14 +102,9 @@ const LoginPage = () => {
                 mb: 2,
               }}
             >
-              <LockPersonIcon sx={{ color: "white", fontSize: 28 }} />
+              <LockPersonIcon sx={{ color: "white", fontSize: 24 }} />
             </Box>
-            <Typography
-              variant="h5"
-              component="h1"
-              fontWeight={700}
-              gutterBottom
-            >
+            <Typography variant="h5" component="h1" fontWeight={700} gutterBottom>
               Two-Factor Authentication
             </Typography>
             <Typography variant="body2" color="text.secondary" align="center">
@@ -167,7 +147,7 @@ const LoginPage = () => {
               variant="contained"
               color="primary"
               type="submit"
-              sx={{ mt: 3, mb: 1.5 }}
+              sx={{ mt: 3, mb: 1.5, py: 1.25 }}
               disabled={loading || totpCode.length < 6}
             >
               {loading ? (
@@ -178,7 +158,6 @@ const LoginPage = () => {
             </Button>
           </form>
 
-          {/* Back link */}
           <Box sx={{ textAlign: "center", mt: 1 }}>
             <Link
               component="button"
@@ -207,13 +186,12 @@ const LoginPage = () => {
     );
   }
 
-  // ── Credentials step UI ───────────────────────────────────────────────────
   return (
     <Container
       maxWidth="sm"
       sx={{ display: "flex", alignItems: "center", minHeight: "100vh" }}
     >
-      <Paper elevation={3} sx={{ p: 4, width: "100%" }}>
+      <Paper sx={{ p: 4, width: "100%" }}>
         <Typography
           variant="h4"
           component="h1"
@@ -259,7 +237,7 @@ const LoginPage = () => {
             variant="contained"
             color="primary"
             type="submit"
-            sx={{ mt: 3, mb: 2 }}
+            sx={{ mt: 3, mb: 2, py: 1.25 }}
             disabled={loading}
           >
             {loading ? <CircularProgress size={24} color="inherit" /> : "Login"}

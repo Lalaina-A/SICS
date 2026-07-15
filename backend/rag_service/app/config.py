@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     RERANK_THRESHOLD: float = float(os.getenv("RERANK_THRESHOLD", 0.5))
 
     # RAG Generation
-    MIN_CONTEXT_SIMILARITY: float = float(os.getenv("MIN_CONTEXT_SIMILARITY", 0.5))
+    MIN_CONTEXT_SIMILARITY: float = float(os.getenv("MIN_CONTEXT_SIMILARITY", 0.35))
     MAX_CONTEXT_CHUNKS: int = int(os.getenv("MAX_CONTEXT_CHUNKS", 5))
     GENERATION_TEMPERATURE: float = float(os.getenv("GENERATION_TEMPERATURE", 0.3))
     GENERATION_MAX_TOKENS: int = int(os.getenv("GENERATION_MAX_TOKENS", 1000))

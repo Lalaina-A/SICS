@@ -38,7 +38,7 @@ import { useAuthStore } from "../store/authStore";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface ChannelMember {
-  id: number;
+  id: string;
   username: string;
 }
 

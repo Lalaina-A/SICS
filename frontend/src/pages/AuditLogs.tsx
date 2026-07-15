@@ -1,7 +1,4 @@
 import {
-  Container,
-  Paper,
-  Box,
   Typography,
   Table,
   TableBody,
@@ -10,18 +7,24 @@ import {
   TableHead,
   TableRow,
   TablePagination,
-  CircularProgress,
-  Chip,
   TextField,
   MenuItem,
   Select,
   FormControl,
   InputLabel,
+  Paper,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
 import { useState, useEffect } from "react";
 import SecurityIcon from "@mui/icons-material/Security";
 import api from "../api/client";
+import {
+  SicsPageContainer,
+  SicsSectionHeader,
+  SicsStatusChip,
+  SicsLoadingState,
+  SicsEmptyState,
+} from "../components/sics";
 
 interface AuditLog {
   id: number;
@@ -40,24 +43,22 @@ export default function AuditLogs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  // Filter UI state
   const [actionInput, setActionInput] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [days, setDays] = useState(30);
 
-  // Debounced action filter — only fires the request 500 ms after the user
-  // stops typing so we don't hammer the backend on every keystroke.
   const [debouncedAction, setDebouncedAction] = useState("");
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedAction(actionInput.trim()), 500);
+    const timer = setTimeout(
+      () => setDebouncedAction(actionInput.trim()),
+      500,
+    );
     return () => clearTimeout(timer);
   }, [actionInput]);
 
-  // Pagination
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
 
-  // Fetch whenever any applied filter changes
   useEffect(() => {
     fetchLogs(days, debouncedAction, statusFilter);
   }, [days, debouncedAction, statusFilter]);
@@ -77,7 +78,6 @@ export default function AuditLogs() {
       };
       if (action) params.action = action;
       if (status) params.status = status;
-
       const response = await api.get("/admin/audit/logs", { params });
       setLogs(Array.isArray(response.data) ? response.data : []);
     } catch (err) {
@@ -89,40 +89,22 @@ export default function AuditLogs() {
     }
   };
 
-  const getStatusColor = (status: string): "success" | "error" | "default" => {
-    if (status === "success") return "success";
-    if (status === "failed") return "error";
-    return "default";
-  };
-
   const paginatedLogs = logs.slice(
     page * rowsPerPage,
     page * rowsPerPage + rowsPerPage,
   );
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      {/* Page header */}
-      <Box sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          component="h1"
-          sx={{ display: "flex", alignItems: "center", gap: 1 }}
-        >
-          <SecurityIcon />
-          Audit Logs
-        </Typography>
-        <Typography variant="body2" color="textSecondary">
-          Cross-service activity and security audit trail
-        </Typography>
-      </Box>
+    <SicsPageContainer maxWidth="xl">
+      <SicsSectionHeader
+        title="Audit Logs"
+        subtitle="Cross-service activity and security audit trail"
+        icon={<SecurityIcon />}
+      />
 
-      {/* Filter bar */}
       <Paper
         sx={{
           p: 2,
-          mb: 3,
-          borderRadius: 2,
           display: "flex",
           gap: 2,
           flexWrap: "wrap",
@@ -137,7 +119,6 @@ export default function AuditLogs() {
           placeholder="e.g. LOGIN"
           sx={{ minWidth: 180 }}
         />
-
         <FormControl size="small" sx={{ minWidth: 140 }}>
           <InputLabel>Status</InputLabel>
           <Select
@@ -150,7 +131,6 @@ export default function AuditLogs() {
             <MenuItem value="failed">Failed</MenuItem>
           </Select>
         </FormControl>
-
         <FormControl size="small" sx={{ minWidth: 140 }}>
           <InputLabel>Period</InputLabel>
           <Select
@@ -163,48 +143,38 @@ export default function AuditLogs() {
             <MenuItem value="90">Last 90 days</MenuItem>
           </Select>
         </FormControl>
-
         {!loading && (
-          <Typography variant="body2" color="textSecondary" sx={{ ml: "auto" }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ml: "auto" }}>
             {logs.length} result{logs.length !== 1 ? "s" : ""}
           </Typography>
         )}
       </Paper>
 
-      {/* Content */}
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}>
-          <CircularProgress />
-        </Box>
+        <SicsLoadingState />
       ) : error ? (
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
+        <Paper sx={{ p: 4, textAlign: "center" }}>
           <Typography color="error">
             Failed to load audit logs. Please try again later.
           </Typography>
         </Paper>
       ) : logs.length === 0 ? (
-        <Paper sx={{ p: 6, textAlign: "center", borderRadius: 2 }}>
-          <SecurityIcon sx={{ fontSize: 48, color: "text.disabled", mb: 2 }} />
-          <Typography variant="h6" color="textSecondary" gutterBottom>
-            No audit logs found
-          </Typography>
-          <Typography variant="body2" color="textSecondary">
-            Try adjusting the filters or selecting a longer time period.
-          </Typography>
-        </Paper>
+        <SicsEmptyState
+          icon={<SecurityIcon />}
+          title="No audit logs found"
+          description="Try adjusting the filters or selecting a longer time period."
+        />
       ) : (
-        <Paper sx={{ borderRadius: 2, overflow: "hidden" }}>
+        <Paper sx={{ overflow: "hidden" }}>
           <TableContainer>
             <Table size="small">
               <TableHead>
-                <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
-                  <TableCell sx={{ fontWeight: 600 }}>Action</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Resource Type</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>IP Address</TableCell>
-                  <TableCell sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                    Timestamp
-                  </TableCell>
+                <TableRow>
+                  <TableCell>Action</TableCell>
+                  <TableCell>Resource Type</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>IP Address</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>Timestamp</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -219,20 +189,19 @@ export default function AuditLogs() {
                     >
                       {log.action}
                     </TableCell>
-                    <TableCell>{log.resource_type ?? "—"}</TableCell>
+                    <TableCell>{log.resource_type ?? "\u2014"}</TableCell>
                     <TableCell>
-                      <Chip
+                      <SicsStatusChip
+                        variant={
+                          log.status === "success" ? "success" : "error"
+                        }
                         label={log.status}
-                        size="small"
-                        color={getStatusColor(log.status)}
-                        variant="outlined"
-                        sx={{ textTransform: "capitalize" }}
                       />
                     </TableCell>
                     <TableCell
                       sx={{ fontFamily: "monospace", fontSize: "0.8rem" }}
                     >
-                      {log.ip_address ?? "—"}
+                      {log.ip_address ?? "\u2014"}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>
                       {new Date(log.created_at).toLocaleString()}
@@ -257,6 +226,6 @@ export default function AuditLogs() {
           />
         </Paper>
       )}
-    </Container>
+    </SicsPageContainer>
   );
 }

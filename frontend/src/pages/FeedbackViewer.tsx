@@ -1,14 +1,12 @@
 import {
-  Container,
-  Paper,
   Box,
   Typography,
   Card,
   CardContent,
-  CircularProgress,
   Grid,
   Chip,
   Divider,
+  Paper,
 } from "@mui/material";
 import { useState, useEffect } from "react";
 import FeedbackIcon from "@mui/icons-material/Feedback";
@@ -18,8 +16,14 @@ import StarHalfIcon from "@mui/icons-material/StarHalf";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import api from "../api/client";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
+import {
+  SicsPageContainer,
+  SicsSectionHeader,
+  SicsStatusChip,
+  SicsLoadingState,
+  SicsEmptyState,
+  SicsStatCard,
+} from "../components/sics";
 
 interface FeedbackDetails {
   rating?: number;
@@ -40,8 +44,6 @@ interface AuditEntry {
   status: string;
   created_at: string;
 }
-
-// ─── Star Rating ──────────────────────────────────────────────────────────────
 
 function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
   return (
@@ -70,7 +72,7 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
       })}
       <Typography
         variant="caption"
-        color="textSecondary"
+        color="text.secondary"
         sx={{ ml: 0.5, fontWeight: 500 }}
       >
         {rating}/{max}
@@ -78,8 +80,6 @@ function StarRating({ rating, max = 5 }: { rating: number; max?: number }) {
     </Box>
   );
 }
-
-// ─── Detail parser ────────────────────────────────────────────────────────────
 
 function parseDetails(raw: FeedbackDetails | string | null): FeedbackDetails {
   if (!raw) return {};
@@ -93,13 +93,10 @@ function parseDetails(raw: FeedbackDetails | string | null): FeedbackDetails {
   return raw;
 }
 
-// ─── Single feedback card ─────────────────────────────────────────────────────
-
 function FeedbackCard({ entry }: { entry: AuditEntry }) {
   const details = parseDetails(entry.details);
   const { rating, comment, query, response, ...rest } = details;
 
-  // Build the remaining detail keys to display (excluding already-rendered ones)
   const extraKeys = Object.keys(rest).filter(
     (k) => rest[k] !== undefined && rest[k] !== null && rest[k] !== "",
   );
@@ -107,7 +104,6 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
   return (
     <Card variant="outlined" sx={{ borderRadius: 2 }}>
       <CardContent sx={{ "&:last-child": { pb: 2 } }}>
-        {/* Card header: user + timestamp + status */}
         <Box
           sx={{
             display: "flex",
@@ -131,24 +127,20 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
                 label={entry.resource_type}
                 size="small"
                 variant="outlined"
-                sx={{ fontSize: "0.7rem", height: 20 }}
+                sx={{ fontSize: "0.6875rem", height: 20 }}
               />
             )}
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             {rating != null && <StarRating rating={rating} />}
-            <Chip
+            <SicsStatusChip
+              variant={entry.status === "success" ? "success" : "neutral"}
               label={entry.status}
-              size="small"
-              color={entry.status === "success" ? "success" : "default"}
-              variant="outlined"
-              sx={{ textTransform: "capitalize" }}
             />
           </Box>
         </Box>
 
-        {/* Timestamp */}
         <Box
           sx={{
             display: "flex",
@@ -158,17 +150,16 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
           }}
         >
           <AccessTimeIcon sx={{ fontSize: 13, color: "text.disabled" }} />
-          <Typography variant="caption" color="textSecondary">
+          <Typography variant="caption" color="text.secondary">
             {new Date(entry.created_at).toLocaleString()}
           </Typography>
         </Box>
 
-        {/* Query that prompted the feedback */}
         {query && (
           <>
             <Typography
               variant="caption"
-              color="textSecondary"
+              color="text.secondary"
               sx={{ display: "block", mb: 0.25, fontWeight: 600 }}
             >
               Query
@@ -179,7 +170,7 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
               sx={{
                 mb: 1,
                 fontStyle: "italic",
-                borderLeft: "3px solid",
+                borderLeft: 3,
                 borderColor: "divider",
                 pl: 1.5,
               }}
@@ -189,13 +180,12 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
           </>
         )}
 
-        {/* Main comment / feedback text */}
         {comment && (
           <>
             {query && <Divider sx={{ my: 1 }} />}
             <Typography
               variant="caption"
-              color="textSecondary"
+              color="text.secondary"
               sx={{ display: "block", mb: 0.25, fontWeight: 600 }}
             >
               Feedback
@@ -206,13 +196,12 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
           </>
         )}
 
-        {/* Abbreviated response preview */}
         {response && (
           <>
             <Divider sx={{ my: 1 }} />
             <Typography
               variant="caption"
-              color="textSecondary"
+              color="text.secondary"
               sx={{ display: "block", mb: 0.25, fontWeight: 600 }}
             >
               Response
@@ -232,13 +221,12 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
           </>
         )}
 
-        {/* Any remaining detail fields rendered as compact JSON */}
         {extraKeys.length > 0 && (
           <>
             <Divider sx={{ my: 1 }} />
             <Typography
               variant="caption"
-              color="textSecondary"
+              color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontWeight: 600 }}
             >
               Additional details
@@ -250,7 +238,7 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
                 p: 1,
                 bgcolor: "action.hover",
                 borderRadius: 1,
-                fontSize: "0.72rem",
+                fontSize: "0.6875rem",
                 fontFamily: "monospace",
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",
@@ -269,8 +257,6 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
     </Card>
   );
 }
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FeedbackViewer() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -298,7 +284,6 @@ export default function FeedbackViewer() {
     }
   };
 
-  // Compute average rating from entries that carry one
   const ratedEntries = entries.filter((e) => {
     const d = parseDetails(e.details);
     return d.rating != null;
@@ -313,93 +298,58 @@ export default function FeedbackViewer() {
       : null;
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      {/* Page header */}
-      <Box sx={{ mb: 3 }}>
-        <Typography
-          variant="h4"
-          component="h1"
-          sx={{ display: "flex", alignItems: "center", gap: 1 }}
-        >
-          <FeedbackIcon />
-          Feedback Viewer
-        </Typography>
-        <Typography variant="body2" color="textSecondary">
-          User-submitted feedback and RLHF ratings
-        </Typography>
-      </Box>
+    <SicsPageContainer>
+      <SicsSectionHeader
+        title="Feedback Viewer"
+        subtitle="User-submitted feedback and RLHF ratings"
+        icon={<FeedbackIcon />}
+      />
 
-      {/* Summary stat cards */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
+      <Grid container spacing={2}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2, height: "100%" }}>
-            <CardContent>
-              <Typography color="textSecondary" gutterBottom variant="body2">
-                Total Feedback
-              </Typography>
-              <Typography variant="h5" fontWeight={600}>
-                {loading ? "—" : entries.length}
-              </Typography>
-            </CardContent>
-          </Card>
+          <SicsStatCard
+            title="Total Feedback"
+            value={loading ? "\u2014" : entries.length}
+            icon={<FeedbackIcon />}
+            color="#58a6ff"
+          />
         </Grid>
-
         {avgRating != null && (
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ borderRadius: 2, height: "100%" }}>
-              <CardContent>
-                <Typography color="textSecondary" gutterBottom variant="body2">
-                  Average Rating
-                </Typography>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Typography variant="h5" fontWeight={600}>
-                    {avgRating.toFixed(1)}
-                  </Typography>
-                  <StarIcon sx={{ color: "warning.main", fontSize: 22 }} />
-                </Box>
-              </CardContent>
-            </Card>
+            <SicsStatCard
+              title="Average Rating"
+              value={`${avgRating.toFixed(1)}`}
+              icon={<StarIcon />}
+              color="#d29922"
+            />
           </Grid>
         )}
-
         {ratedEntries.length > 0 && (
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ borderRadius: 2, height: "100%" }}>
-              <CardContent>
-                <Typography color="textSecondary" gutterBottom variant="body2">
-                  Rated Entries
-                </Typography>
-                <Typography variant="h5" fontWeight={600}>
-                  {ratedEntries.length}
-                </Typography>
-              </CardContent>
-            </Card>
+            <SicsStatCard
+              title="Rated Entries"
+              value={ratedEntries.length}
+              icon={<StarIcon />}
+              color="#3fb950"
+            />
           </Grid>
         )}
       </Grid>
 
-      {/* Main content */}
       {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 6 }}>
-          <CircularProgress />
-        </Box>
+        <SicsLoadingState />
       ) : error ? (
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
+        <Paper sx={{ p: 4, textAlign: "center" }}>
           <Typography color="error">
             Failed to load feedback. Please try again later.
           </Typography>
         </Paper>
       ) : entries.length === 0 ? (
-        <Paper sx={{ p: 6, textAlign: "center", borderRadius: 2 }}>
-          <FeedbackIcon sx={{ fontSize: 56, color: "text.disabled", mb: 2 }} />
-          <Typography variant="h6" color="textSecondary" gutterBottom>
-            No feedback submitted yet
-          </Typography>
-          <Typography variant="body2" color="textSecondary">
-            Feedback entries will appear here once users submit ratings or
-            comments.
-          </Typography>
-        </Paper>
+        <SicsEmptyState
+          icon={<FeedbackIcon />}
+          title="No feedback submitted yet"
+          description="Feedback entries will appear here once users submit ratings or comments."
+        />
       ) : (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {entries.map((entry) => (
@@ -407,6 +357,6 @@ export default function FeedbackViewer() {
           ))}
         </Box>
       )}
-    </Container>
+    </SicsPageContainer>
   );
 }
