@@ -292,7 +292,12 @@ async def _process_document_async(doc_id: str, file_path: str, db: Session, sett
             doc.processing_phase = "chunking"
             task_db.commit()
 
-        chunks = await asyncio.to_thread(DocumentProcessor.chunk_text, text_content)
+        chunks = await asyncio.to_thread(
+            DocumentProcessor.chunk_text,
+            text_content,
+            settings.CHUNK_SIZE,
+            settings.CHUNK_OVERLAP,
+        )
 
         # Get document from DB
         doc = task_db.query(Document).filter(Document.id == doc_id).first()
@@ -300,47 +305,62 @@ async def _process_document_async(doc_id: str, file_path: str, db: Session, sett
             logger.error(f"Document {doc_id} not found")
             return
 
-        # Set total for progress tracking
         total = len(chunks)
         doc.progress_total = total
         doc.progress_current = 0
         doc.processing_phase = "embedding"
         task_db.commit()
 
-        # Phase 3: Create embeddings and index chunks
-        for chunk_idx, chunk_text in enumerate(chunks):
-            # Create embedding (ML model inference) — offload to thread
-            embedding = await asyncio.to_thread(embedding_service.embed, chunk_text)
+        # Phase 3: Batch embed, batch DB insert, batch Qdrant upsert
+        batch_size = settings.EMBEDDING_BATCH_SIZE
+        for batch_start in range(0, total, batch_size):
+            batch_end = min(batch_start + batch_size, total)
+            batch_texts = chunks[batch_start:batch_end]
 
-            # Create chunk metadata
-            chunk_metadata = DocumentProcessor.create_chunk_metadata(
-                chunk_text, chunk_idx, doc_id, doc.filename, doc.clearance_level
+            # Batch embedding — single model.encode() call for the whole batch
+            embeddings = await asyncio.to_thread(
+                embedding_service.embed_batch, batch_texts
             )
 
-            # Store in database
-            db_chunk = DocumentChunk(
-                id=chunk_metadata["chunk_id"],
-                document_id=doc_id,
-                content=chunk_text,
-                chunk_index=chunk_idx,
-                embedding=embedding,
-                embedding_model=settings.EMBEDDING_MODEL,
-                char_count=chunk_metadata["char_count"],
-                token_count=chunk_metadata["token_count"],
-            )
-            task_db.add(db_chunk)
+            # Build metadata + DB chunks + Qdrant points for this batch
+            db_chunks = []
+            qdrant_chunks = []
+            for i, (chunk_text_val, embedding) in enumerate(zip(batch_texts, embeddings)):
+                chunk_idx = batch_start + i
+                chunk_metadata = DocumentProcessor.create_chunk_metadata(
+                    chunk_text_val, chunk_idx, doc_id, doc.filename, doc.clearance_level
+                )
 
-            # Index in vector store (HTTP to Qdrant) — offload to thread
-            await asyncio.to_thread(
-                vector_search.index_chunk,
-                chunk_id=chunk_metadata["chunk_id"],
-                embedding=embedding,
-                metadata=chunk_metadata,
-            )
+                db_chunks.append(DocumentChunk(
+                    id=chunk_metadata["chunk_id"],
+                    document_id=doc_id,
+                    content=chunk_text_val,
+                    chunk_index=chunk_idx,
+                    embedding=embedding,
+                    embedding_model=settings.EMBEDDING_MODEL,
+                    char_count=chunk_metadata["char_count"],
+                    token_count=chunk_metadata["token_count"],
+                ))
+
+                qdrant_chunks.append({
+                    "chunk_id": chunk_metadata["chunk_id"],
+                    "embedding": embedding,
+                    "metadata": chunk_metadata,
+                })
+
+            # Batch DB insert
+            task_db.add_all(db_chunks)
+
+            # Batch Qdrant upsert — single HTTP call for the whole batch
+            await asyncio.to_thread(vector_search.index_chunks, qdrant_chunks)
 
             # Update progress
-            doc.progress_current = chunk_idx + 1
+            doc.progress_current = batch_end
             task_db.commit()
+
+            logger.debug(
+                f"  Indexed chunks {batch_start+1}-{batch_end}/{total}"
+            )
 
         # Mark complete
         doc.status = "completed"

@@ -117,6 +117,30 @@ class VectorSearchService:
             logger.error(f"Failed to index chunk {chunk_id}: {e}")
             raise
 
+    def index_chunks(
+        self,
+        chunks: List[dict],
+        collection_name: str = "documents",
+    ):
+        """Index multiple chunks in a single upsert call.
+
+        Each item in `chunks` must contain: chunk_id, embedding, metadata.
+        """
+        try:
+            points = [
+                PointStruct(
+                    id=int(uuid.uuid4().int % (2**63)),
+                    vector=c["embedding"],
+                    payload=c["metadata"],
+                )
+                for c in chunks
+            ]
+            self.client.upsert(collection_name=collection_name, points=points)
+            logger.debug(f"✓ Batch indexed {len(points)} chunks")
+        except Exception as e:
+            logger.error(f"Failed to batch index chunks: {e}")
+            raise
+
     def search(
         self,
         query_embedding: List[float],

@@ -40,10 +40,16 @@ class Settings(BaseSettings):
     # Document Processing
     MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", 100))
     ALLOWED_DOCUMENT_TYPES: str = os.getenv("ALLOWED_DOCUMENT_TYPES", "pdf,docx,xlsx,pptx,txt,html")
+    CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", 512))
+    CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", 128))
 
     # Embeddings
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
     EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", 384))
+    EMBEDDING_BATCH_SIZE: int = int(os.getenv("EMBEDDING_BATCH_SIZE", 64))
+
+    # Server
+    UVICORN_WORKERS: int = int(os.getenv("UVICORN_WORKERS", 2))
 
     # Hybrid Search
     BM25_WEIGHT: float = float(os.getenv("BM25_WEIGHT", 0.3))
