@@ -36,6 +36,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import SaveIcon from "@mui/icons-material/Save";
 import CancelIcon from "@mui/icons-material/Cancel";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import PhoneIcon from "@mui/icons-material/Phone";
 import api from "../api/client";
 
 interface TabPanelProps {
@@ -82,6 +83,7 @@ export default function ProfilePage() {
   const [editMode, setEditMode] = useState(false);
   const [editUsername, setEditUsername] = useState("");
   const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
   const [saving, setSaving] = useState(false);
 
   // ── Avatar upload state ────────────────────────────────────────────────────
@@ -131,6 +133,7 @@ export default function ProfilePage() {
   const handleEditClick = () => {
     setEditUsername(user?.username ?? "");
     setEditEmail(user?.email ?? "");
+    setEditPhone(user?.employee_profile?.phone ?? "");
     setEditMode(true);
   };
 
@@ -138,10 +141,11 @@ export default function ProfilePage() {
     setEditMode(false);
     setEditUsername("");
     setEditEmail("");
+    setEditPhone("");
   };
 
   const handleSave = async () => {
-    if (!editUsername.trim() && !editEmail.trim()) {
+    if (!editUsername.trim() && !editEmail.trim() && !editPhone.trim()) {
       showSnackbar("No changes to save.", "info");
       setEditMode(false);
       return;
@@ -149,12 +153,15 @@ export default function ProfilePage() {
 
     setSaving(true);
     try {
-      const payload: { username?: string; email?: string } = {};
+      const payload: { username?: string; email?: string; phone?: string } = {};
       if (editUsername.trim() && editUsername.trim() !== user?.username) {
         payload.username = editUsername.trim();
       }
       if (editEmail.trim() && editEmail.trim() !== user?.email) {
         payload.email = editEmail.trim();
+      }
+      if (editPhone.trim() !== (user?.employee_profile?.phone ?? "")) {
+        payload.phone = editPhone.trim();
       }
 
       if (Object.keys(payload).length === 0) {
@@ -635,6 +642,51 @@ export default function ProfilePage() {
                     </Typography>
                     <Typography variant="body1" sx={{ fontWeight: 600 }}>
                       {user?.email || "N/A"}
+                    </Typography>
+                  </Box>
+                </Paper>
+              )}
+            </Grid>
+
+            {/* Phone */}
+            <Grid item xs={12} md={6}>
+              {editMode ? (
+                <TextField
+                  fullWidth
+                  label="Phone"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  InputProps={{
+                    startAdornment: (
+                      <PhoneIcon
+                        sx={{
+                          color: theme.palette.primary.main,
+                          mr: 1,
+                          fontSize: 20,
+                        }}
+                      />
+                    ),
+                  }}
+                  disabled={saving}
+                />
+              ) : (
+                <Paper sx={infoCardSx} elevation={0}>
+                  <PhoneIcon
+                    sx={{
+                      color: theme.palette.primary.main,
+                      mt: 0.5,
+                    }}
+                  />
+                  <Box>
+                    <Typography
+                      variant="subtitle2"
+                      color="text.secondary"
+                      gutterBottom
+                    >
+                      Phone
+                    </Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                      {user?.employee_profile?.phone || "N/A"}
                     </Typography>
                   </Box>
                 </Paper>

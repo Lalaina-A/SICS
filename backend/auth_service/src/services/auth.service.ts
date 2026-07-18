@@ -591,7 +591,7 @@ class AuthService {
     return { message: 'Email verified successfully' };
   }
 
-  async updateProfile(userId: string, data: { username?: string; email?: string; avatar_url?: string }): Promise<UserDTO> {
+  async updateProfile(userId: string, data: { username?: string; email?: string; avatar_url?: string; phone?: string }): Promise<UserDTO> {
     if (data.username) {
       // Check if username is taken by another user
       const existingUser = await prisma.user.findUnique({
@@ -621,15 +621,41 @@ class AuthService {
       data.avatar_url = normalizeAvatarUrl(data.avatar_url) ?? undefined;
     }
 
+    const { phone, ...userData } = data;
+
     const updatedUser = await prisma.user.update({
       where: { id: userId },
-      data,
+      data: userData,
       include: {
         employee_profile: true,
       },
     });
 
-    return toUserDTO(updatedUser);
+    if (phone !== undefined) {
+      if (updatedUser.employee_profile) {
+        await prisma.employeeProfile.update({
+          where: { user_id: userId },
+          data: { phone: phone || null },
+        });
+      } else {
+        await prisma.employeeProfile.create({
+          data: {
+            user_id: userId,
+            employee_id: userId.substring(0, 8).toUpperCase(),
+            first_name: updatedUser.username,
+            last_name: "",
+            phone: phone || null,
+          },
+        });
+      }
+    }
+
+    const finalUser = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { employee_profile: true },
+    });
+
+    return toUserDTO(finalUser!);
   }
 
   async updateAvatar(userId: string, avatar_url: string): Promise<UserDTO> {

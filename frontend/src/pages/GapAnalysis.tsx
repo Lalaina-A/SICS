@@ -8,9 +8,17 @@ import {
   TablePagination,
   Grid,
   Paper,
+  Typography,
+  Button,
+  MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
 } from "@mui/material";
+import type { SelectChangeEvent } from "@mui/material";
 import { useState, useEffect } from "react";
 import AnalyticsIcon from "@mui/icons-material/Analytics";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import {
@@ -48,27 +56,31 @@ const GapAnalysis = () => {
   const [gapData, setGapData] = useState<GapData | null>(null);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [days, setDays] = useState<number>(30);
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   useEffect(() => {
     if (user) {
-      fetchData();
+      fetchData(days);
     }
-  }, [user]);
+  }, [user, days]);
 
-  const fetchData = async () => {
+  const fetchData = async (selectedDays: number) => {
     setLoading(true);
+    setError(false);
     try {
       const [gapsRes, summaryRes] = await Promise.all([
-        api.get(`/rag/analytics/gaps?user_id=${user!.id}&days=30`),
-        api.get(`/rag/analytics/summary?user_id=${user!.id}&days=30`),
+        api.get(`/rag/analytics/gaps?user_id=${user!.id}&days=${selectedDays}`),
+        api.get(`/rag/analytics/summary?user_id=${user!.id}&days=${selectedDays}`),
       ]);
       setGapData(gapsRes.data ?? null);
       setSummary(summaryRes.data ?? null);
-    } catch (error) {
-      console.error("Failed to fetch gap analysis data:", error);
+    } catch (err) {
+      console.error("Failed to fetch gap analysis data:", err);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -96,6 +108,22 @@ const GapAnalysis = () => {
         title="Gap Analysis"
         subtitle="Knowledge gaps detected in your document collection"
         icon={<AnalyticsIcon />}
+        action={
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel>Period</InputLabel>
+            <Select
+              value={String(days)}
+              label="Period"
+              onChange={(e: SelectChangeEvent) =>
+                setDays(Number(e.target.value))
+              }
+            >
+              <MenuItem value="7">Last 7 days</MenuItem>
+              <MenuItem value="30">Last 30 days</MenuItem>
+              <MenuItem value="90">Last 90 days</MenuItem>
+            </Select>
+          </FormControl>
+        }
       />
 
       {summary && (
@@ -115,6 +143,19 @@ const GapAnalysis = () => {
 
       {loading ? (
         <SicsLoadingState />
+      ) : error ? (
+        <Paper sx={{ p: 4, textAlign: "center" }}>
+          <Typography color="error" sx={{ mb: 2 }}>
+            Failed to load gap analysis. Please try again later.
+          </Typography>
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={() => fetchData(days)}
+          >
+            Retry
+          </Button>
+        </Paper>
       ) : recentGaps.length === 0 ? (
         <SicsEmptyState
           icon={<AnalyticsIcon />}

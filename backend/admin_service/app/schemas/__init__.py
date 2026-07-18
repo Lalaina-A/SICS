@@ -16,6 +16,7 @@ class AuditLogRequest(BaseModel):
     resource_id: Optional[str] = None
     changes: Optional[Dict[str, Any]] = None
     reason: Optional[str] = None
+    ip_address: Optional[str] = None
 
 
 class AuditLogResponse(BaseModel):
@@ -24,6 +25,10 @@ class AuditLogResponse(BaseModel):
     user_id: str
     action: str
     resource_type: str
+    resource_id: Optional[str] = None
+    details: Optional[Dict[str, Any]] = None
+    ip_address: Optional[str] = None
+    status: str = "success"
     created_at: datetime
     
     class Config:

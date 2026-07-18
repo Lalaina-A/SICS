@@ -12,7 +12,6 @@ import {
   CssBaseline,
   ThemeProvider,
   IconButton,
-  Avatar,
   Typography,
   Tooltip,
   Menu,
@@ -63,9 +62,12 @@ import ChannelsManager from "./pages/ChannelsManager";
 import AuditLogs from "./pages/AuditLogs";
 import QueryHistory from "./pages/QueryHistory";
 import FeedbackViewer from "./pages/FeedbackViewer";
+import FeedbackSubmitPage from "./pages/FeedbackSubmitPage";
 
 // Components
 import { Sidebar } from "./components/Sidebar";
+import NotificationProvider from "./components/NotificationProvider";
+import UserAvatar from "./components/UserAvatar";
 
 function AppContent({
   toggleTheme,
@@ -176,19 +178,16 @@ function AppContent({
                   cursor: "pointer",
                 }}
               >
-              <Avatar
+              <UserAvatar
+                src={user?.avatar_url ?? user?.avatar}
+                username={user?.username}
+                size={36}
                 sx={{
-                  width: 36,
-                  height: 36,
                   bgcolor: "primary.main",
-                  fontSize: 14,
-                  fontWeight: 700,
                   transition: "all 0.2s ease",
                   "&:hover": { transform: "scale(1.05)" },
                 }}
-              >
-                {user?.username?.charAt(0).toUpperCase() || "U"}
-              </Avatar>
+              />
               <Box sx={{ textAlign: "left" }}>
                 <Typography
                   variant="body1"
@@ -358,7 +357,7 @@ function AppContent({
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  {(user?.role === "ADMIN" || user?.role === "MANAGER") ? <Navigate to="/admin" /> : <Dashboard />}
                 </ProtectedRoute>
               }
             />
@@ -475,6 +474,14 @@ function AppContent({
               }
             />
             <Route
+              path="/feedback/submit"
+              element={
+                <ProtectedRoute>
+                  <FeedbackSubmitPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/users"
               element={
                 <ProtectedRoute requiredRole={["ADMIN"]}>
@@ -525,14 +532,28 @@ function App() {
   const { loadAuthFromStorage } = useAuthStore();
 
   const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  const [mode, setMode] = useState<"light" | "dark">(
-    prefersDarkMode ? "dark" : "light",
-  );
-  const [currentPresetIndex, setCurrentPresetIndex] = useState(0);
+
+  const [mode, setMode] = useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem("sics_theme_mode");
+    if (saved === "light" || saved === "dark") return saved;
+    return prefersDarkMode ? "dark" : "light";
+  });
+  const [currentPresetIndex, setCurrentPresetIndex] = useState(() => {
+    const saved = localStorage.getItem("sics_theme_preset");
+    if (saved !== null) {
+      const idx = parseInt(saved, 10);
+      if (!isNaN(idx) && idx >= 0 && idx < THEME_PRESETS.length) return idx;
+    }
+    return 0;
+  });
 
   useEffect(() => {
-    setMode(prefersDarkMode ? "dark" : "light");
-  }, [prefersDarkMode]);
+    localStorage.setItem("sics_theme_mode", mode);
+  }, [mode]);
+
+  useEffect(() => {
+    localStorage.setItem("sics_theme_preset", String(currentPresetIndex));
+  }, [currentPresetIndex]);
 
   const toggleTheme = () => {
     setMode((prevMode) => (prevMode === "light" ? "dark" : "light"));
@@ -556,6 +577,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <NotificationProvider />
       <Router>
         <AppContent
           toggleTheme={toggleTheme}

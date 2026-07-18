@@ -3,11 +3,13 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios'
+import { useNotificationStore } from '../store/notificationStore'
 
 const API_BASE_URL = '/api'
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean
+  _suppressNotify?: boolean
 }
 
 const api = axios.create({
@@ -70,6 +72,10 @@ api.interceptors.response.use(
         window.location.href = '/login'
         return Promise.reject(refreshError)
       }
+    }
+
+    if (!originalRequest._suppressNotify) {
+      useNotificationStore.getState().notifyError(error)
     }
 
     return Promise.reject(error)

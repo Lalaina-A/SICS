@@ -237,7 +237,7 @@ export default function AdminDashboard() {
   return (
     <SicsPageContainer>
       <SicsSectionHeader
-        title="Admin Dashboard"
+        title="Dashboard"
         subtitle="System administration and activity overview"
       />
 

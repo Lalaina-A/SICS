@@ -1,8 +1,9 @@
-import { AppBar, Toolbar, Button, Box, Menu, MenuItem, Avatar } from '@mui/material'
+import { AppBar, Toolbar, Button, Box, Menu, MenuItem } from '@mui/material'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { useState } from 'react'
 import LogoutIcon from '@mui/icons-material/Logout'
+import UserAvatar from './UserAvatar'
 
 const Navbar = () => {
   const navigate = useNavigate()
@@ -66,7 +67,7 @@ const Navbar = () => {
           <Button
             onClick={handleMenuOpen}
             sx={{ color: 'white', textTransform: 'none' }}
-            startIcon={<Avatar sx={{ width: 32, height: 32 }}>{user?.username[0]}</Avatar>}
+            startIcon={<UserAvatar src={user?.avatar_url ?? user?.avatar} username={user?.username} size={32} sx={{ bgcolor: 'primary.main' }} />}
           >
             {user?.username}
           </Button>

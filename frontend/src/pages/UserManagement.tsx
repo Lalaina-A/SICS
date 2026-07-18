@@ -10,7 +10,6 @@ import {
   TableHead,
   TableRow,
   TablePagination,
-  Avatar,
   IconButton,
   Button,
   Dialog,
@@ -29,6 +28,7 @@ import {
   InputAdornment,
   useTheme,
   Grid,
+  Tooltip,
 } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
@@ -38,9 +38,13 @@ import PeopleIcon from '@mui/icons-material/People';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import LockResetIcon from '@mui/icons-material/LockReset';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { useAuthStore } from '../store/authStore';
+import UserAvatar from '../components/UserAvatar';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -54,6 +58,7 @@ interface UserRow {
   clearance_level: 1 | 2 | 3 | 4;
   status: string;
   is_active: boolean;
+  avatar_url?: string | null;
   created_at: string;
   employee_profile?: {
     employee_id: string;
@@ -88,8 +93,19 @@ interface CreateForm {
 }
 
 interface EditForm {
+  username: string;
+  email: string;
   role: 'USER' | 'MANAGER' | 'ADMIN';
   clearance_level: 1 | 2 | 3 | 4;
+  employee_id: string;
+  first_name: string;
+  last_name: string;
+  display_name: string;
+  job_title: string;
+  department: string;
+  team: string;
+  phone: string;
+  office_location: string;
 }
 
 interface SnackbarState {
@@ -140,6 +156,22 @@ const EMPTY_CREATE: CreateForm = {
   hired_at: '',
 };
 
+const EMPTY_EDIT: EditForm = {
+  username: '',
+  email: '',
+  role: 'USER',
+  clearance_level: 1,
+  employee_id: '',
+  first_name: '',
+  last_name: '',
+  display_name: '',
+  job_title: '',
+  department: '',
+  team: '',
+  phone: '',
+  office_location: '',
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,11 +198,16 @@ export default function UserManagement() {
   // ── Edit dialog ──────────────────────────────────────────────────────────
   const [editUser,    setEditUser]    = useState<UserRow | null>(null);
   const [editLoading, setEditLoading] = useState(false);
-  const [editForm,    setEditForm]    = useState<EditForm>({ role: 'USER', clearance_level: 1 });
+  const [editForm,    setEditForm]    = useState<EditForm>(EMPTY_EDIT);
 
   // ── Delete dialog ────────────────────────────────────────────────────────
   const [deleteUser,    setDeleteUser]    = useState<UserRow | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // ── Reset password dialog ────────────────────────────────────────────────
+  const [resetPwUser,    setResetPwUser]    = useState<UserRow | null>(null);
+  const [resetPwLoading, setResetPwLoading] = useState(false);
+  const [resetPwResult,  setResetPwResult]  = useState<string | null>(null);
 
   // ── Snackbar ─────────────────────────────────────────────────────────────
   const [snackbar, setSnackbar] = useState<SnackbarState>({
@@ -251,7 +288,21 @@ export default function UserManagement() {
 
   const openEdit = (u: UserRow) => {
     setEditUser(u);
-    setEditForm({ role: u.role, clearance_level: u.clearance_level });
+    setEditForm({
+      username: u.username,
+      email: u.email,
+      role: u.role,
+      clearance_level: u.clearance_level,
+      employee_id: u.employee_profile?.employee_id || '',
+      first_name: u.employee_profile?.first_name || '',
+      last_name: u.employee_profile?.last_name || '',
+      display_name: u.employee_profile?.display_name || '',
+      job_title: u.employee_profile?.job_title || '',
+      department: u.employee_profile?.department || '',
+      team: u.employee_profile?.team || '',
+      phone: u.employee_profile?.phone || '',
+      office_location: u.employee_profile?.office_location || '',
+    });
   };
 
   const closeCreate = () => {
@@ -284,18 +335,15 @@ export default function UserManagement() {
   const handleEdit = async () => {
     if (!editUser) return;
     setEditLoading(true);
-    const { id, username } = editUser;
+    const { id } = editUser;
     try {
-      await api.put(`/auth/admin/users/${id}/role`, editForm);
+      const res = await api.put(`/auth/admin/users/${id}`, editForm);
+      const updatedUser = (res.data as any)?.data ?? (res.data as any);
       setUsers(prev =>
-        prev.map(u =>
-          u.id === id
-            ? { ...u, role: editForm.role, clearance_level: editForm.clearance_level }
-            : u
-        )
+        prev.map(u => u.id === id ? { ...u, ...updatedUser } : u)
       );
       setEditUser(null);
-      showSnackbar(`User "${username}" updated successfully.`, 'success');
+      showSnackbar(`User "${editForm.username}" updated successfully.`, 'success');
     } catch (err) {
       console.error('Failed to update user:', err);
       showSnackbar('Failed to update user. Please try again.', 'error');
@@ -318,6 +366,38 @@ export default function UserManagement() {
       showSnackbar('Failed to delete user. Please try again.', 'error');
     } finally {
       setDeleteLoading(false);
+    }
+  };
+
+  const handleDeactivate = async (target: UserRow) => {
+    try {
+      const res = await api.put(`/auth/admin/users/${target.id}/deactivate`);
+      const updatedUser = (res.data as any)?.data ?? (res.data as any);
+      setUsers(prev =>
+        prev.map(u => u.id === target.id ? { ...u, ...updatedUser } : u)
+      );
+      const action = target.is_active ? 'deactivated' : 'activated';
+      showSnackbar(`User "${target.username}" ${action} successfully.`, 'success');
+    } catch (err) {
+      console.error('Failed to toggle user status:', err);
+      showSnackbar('Failed to update user status. Please try again.', 'error');
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetPwUser) return;
+    setResetPwLoading(true);
+    setResetPwResult(null);
+    try {
+      const res = await api.post(`/auth/admin/users/${resetPwUser.id}/reset-password`);
+      const message = (res.data as any)?.message || 'Password reset successful';
+      setResetPwResult(message);
+      showSnackbar(`Password reset for "${resetPwUser.username}".`, 'success');
+    } catch (err) {
+      console.error('Failed to reset password:', err);
+      showSnackbar('Failed to reset password. Please try again.', 'error');
+    } finally {
+      setResetPwLoading(false);
     }
   };
 
@@ -462,18 +542,15 @@ export default function UserManagement() {
                       {/* Avatar + Name */}
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                          <Avatar
+                          <UserAvatar
+                            src={row.avatar_url}
+                            username={getEmployeeName(row)}
+                            size={34}
                             sx={{
                               bgcolor: roleColor,
-                              width: 34,
-                              height: 34,
-                              fontSize: 15,
-                              fontWeight: 700,
                               flexShrink: 0,
                             }}
-                          >
-                            {getEmployeeName(row).charAt(0).toUpperCase()}
-                          </Avatar>
+                          />
                           <Box>
                             <Typography variant="body2" sx={{ fontWeight: 500 }}>
                               {getEmployeeName(row)}
@@ -578,22 +655,45 @@ export default function UserManagement() {
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                         {!isSelf && (
                           <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-                            <IconButton
-                              size="small"
-                              onClick={() => openEdit(row)}
-                              title="Edit user"
-                              sx={{ color: 'text.secondary' }}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => setDeleteUser(row)}
-                              title="Delete user"
-                              sx={{ color: '#d32f2f' }}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
+                            <Tooltip title="Edit user">
+                              <IconButton
+                                size="small"
+                                onClick={() => openEdit(row)}
+                                sx={{ color: 'text.secondary' }}
+                              >
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title={row.is_active ? 'Deactivate' : 'Activate'}>
+                              <IconButton
+                                size="small"
+                                onClick={() => handleDeactivate(row)}
+                                sx={{ color: row.is_active ? '#e65100' : '#388e3c' }}
+                              >
+                                {row.is_active
+                                  ? <BlockIcon fontSize="small" />
+                                  : <CheckCircleIcon fontSize="small" />
+                                }
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Reset password">
+                              <IconButton
+                                size="small"
+                                onClick={() => { setResetPwUser(row); setResetPwResult(null); }}
+                                sx={{ color: 'text.secondary' }}
+                              >
+                                <LockResetIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Delete user">
+                              <IconButton
+                                size="small"
+                                onClick={() => setDeleteUser(row)}
+                                sx={{ color: '#d32f2f' }}
+                              >
+                                <DeleteIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
                           </Box>
                         )}
                       </TableCell>
@@ -639,131 +739,40 @@ export default function UserManagement() {
         >
           <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="First name"
-                value={createForm.first_name}
-                onChange={e => setCreateForm(f => ({ ...f, first_name: e.target.value }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="First name" value={createForm.first_name} onChange={e => setCreateForm(f => ({ ...f, first_name: e.target.value }))} required fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Last name"
-                value={createForm.last_name}
-                onChange={e => setCreateForm(f => ({ ...f, last_name: e.target.value }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Last name" value={createForm.last_name} onChange={e => setCreateForm(f => ({ ...f, last_name: e.target.value }))} required fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Employee ID"
-                value={createForm.employee_id}
-                onChange={e => setCreateForm(f => ({ ...f, employee_id: e.target.value.toUpperCase() }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Employee ID" value={createForm.employee_id} onChange={e => setCreateForm(f => ({ ...f, employee_id: e.target.value.toUpperCase() }))} required fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Display name"
-                value={createForm.display_name}
-                onChange={e => setCreateForm(f => ({ ...f, display_name: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Display name" value={createForm.display_name} onChange={e => setCreateForm(f => ({ ...f, display_name: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Job title"
-                value={createForm.job_title}
-                onChange={e => setCreateForm(f => ({ ...f, job_title: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Job title" value={createForm.job_title} onChange={e => setCreateForm(f => ({ ...f, job_title: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Department"
-                value={createForm.department}
-                onChange={e => setCreateForm(f => ({ ...f, department: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Department" value={createForm.department} onChange={e => setCreateForm(f => ({ ...f, department: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Team"
-                value={createForm.team}
-                onChange={e => setCreateForm(f => ({ ...f, team: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Team" value={createForm.team} onChange={e => setCreateForm(f => ({ ...f, team: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Office"
-                value={createForm.office_location}
-                onChange={e => setCreateForm(f => ({ ...f, office_location: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Office" value={createForm.office_location} onChange={e => setCreateForm(f => ({ ...f, office_location: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Phone"
-                value={createForm.phone}
-                onChange={e => setCreateForm(f => ({ ...f, phone: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Phone" value={createForm.phone} onChange={e => setCreateForm(f => ({ ...f, phone: e.target.value }))} fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Hire date"
-                type="date"
-                value={createForm.hired_at}
-                onChange={e => setCreateForm(f => ({ ...f, hired_at: e.target.value }))}
-                fullWidth
-                size="small"
-                InputLabelProps={{ shrink: true }}
-              />
+              <TextField label="Hire date" type="date" value={createForm.hired_at} onChange={e => setCreateForm(f => ({ ...f, hired_at: e.target.value }))} fullWidth size="small" InputLabelProps={{ shrink: true }} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Username"
-                value={createForm.username}
-                onChange={e => setCreateForm(f => ({ ...f, username: e.target.value }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Username" value={createForm.username} onChange={e => setCreateForm(f => ({ ...f, username: e.target.value }))} required fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                label="Email"
-                type="email"
-                value={createForm.email}
-                onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="off"
-              />
+              <TextField label="Email" type="email" value={createForm.email} onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))} required fullWidth size="small" autoComplete="off" />
             </Grid>
             <Grid item xs={12}>
               <TextField
@@ -771,23 +780,12 @@ export default function UserManagement() {
                 type={showPassword ? 'text' : 'password'}
                 value={createForm.password}
                 onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))}
-                required
-                fullWidth
-                size="small"
-                autoComplete="new-password"
+                required fullWidth size="small" autoComplete="new-password"
                 InputProps={{
                   endAdornment: (
                     <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        edge="end"
-                        onClick={() => setShowPassword(v => !v)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword
-                          ? <VisibilityOffIcon fontSize="small" />
-                          : <VisibilityIcon   fontSize="small" />
-                        }
+                      <IconButton size="small" edge="end" onClick={() => setShowPassword(v => !v)}>
+                        {showPassword ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
                       </IconButton>
                     </InputAdornment>
                   ),
@@ -798,16 +796,7 @@ export default function UserManagement() {
 
           <FormControl size="small" fullWidth>
             <InputLabel>Role</InputLabel>
-            <Select
-              value={createForm.role}
-              label="Role"
-              onChange={(e: SelectChangeEvent) =>
-                setCreateForm(f => ({
-                  ...f,
-                  role: e.target.value as CreateForm['role'],
-                }))
-              }
-            >
+            <Select value={createForm.role} label="Role" onChange={(e: SelectChangeEvent) => setCreateForm(f => ({ ...f, role: e.target.value as CreateForm['role'] }))}>
               <MenuItem value="USER">User</MenuItem>
               <MenuItem value="MANAGER">Manager</MenuItem>
               <MenuItem value="ADMIN">Admin</MenuItem>
@@ -816,58 +805,34 @@ export default function UserManagement() {
 
           <FormControl size="small" fullWidth>
             <InputLabel>Clearance Level</InputLabel>
-            <Select
-              value={String(createForm.clearance_level)}
-              label="Clearance Level"
-              onChange={(e: SelectChangeEvent) =>
-                setCreateForm(f => ({
-                  ...f,
-                  clearance_level: Number(e.target.value) as CreateForm['clearance_level'],
-                }))
-              }
-            >
+            <Select value={String(createForm.clearance_level)} label="Clearance Level" onChange={(e: SelectChangeEvent) => setCreateForm(f => ({ ...f, clearance_level: Number(e.target.value) as CreateForm['clearance_level'] }))}>
               {([1, 2, 3, 4] as const).map(lvl => (
-                <MenuItem key={lvl} value={String(lvl)}>
-                  L{lvl} — {CLEARANCE_LABELS[lvl]}
-                </MenuItem>
+                <MenuItem key={lvl} value={String(lvl)}>L{lvl} — {CLEARANCE_LABELS[lvl]}</MenuItem>
               ))}
             </Select>
           </FormControl>
         </DialogContent>
 
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={closeCreate} disabled={createLoading}>
-            Cancel
-          </Button>
+          <Button onClick={closeCreate} disabled={createLoading}>Cancel</Button>
           <Button
             variant="contained"
             onClick={handleCreate}
-            disabled={
-              createLoading ||
-              !createForm.username.trim() ||
-              !createForm.email.trim() ||
-              !createForm.password ||
-              !createForm.employee_id.trim() ||
-              !createForm.first_name.trim() ||
-              !createForm.last_name.trim()
-            }
+            disabled={createLoading || !createForm.username.trim() || !createForm.email.trim() || !createForm.password || !createForm.employee_id.trim() || !createForm.first_name.trim() || !createForm.last_name.trim()}
             sx={{ minWidth: 88 }}
           >
-            {createLoading
-              ? <CircularProgress size={18} sx={{ color: 'inherit' }} />
-              : 'Create'
-            }
+            {createLoading ? <CircularProgress size={18} sx={{ color: 'inherit' }} /> : 'Create'}
           </Button>
         </DialogActions>
       </Dialog>
 
       {/* ════════════════════════════════════════════════════════════════════
-          Edit Role Dialog
+          Edit User Dialog (Full Edit)
       ════════════════════════════════════════════════════════════════════ */}
       <Dialog
         open={!!editUser}
         onClose={() => !editLoading && setEditUser(null)}
-        maxWidth="xs"
+        maxWidth="sm"
         fullWidth
       >
         <DialogTitle sx={{ fontWeight: 700 }}>
@@ -882,18 +847,45 @@ export default function UserManagement() {
             pt: '12px !important',
           }}
         >
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Username" value={editForm.username} onChange={e => setEditForm(f => ({ ...f, username: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Email" type="email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="First name" value={editForm.first_name} onChange={e => setEditForm(f => ({ ...f, first_name: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Last name" value={editForm.last_name} onChange={e => setEditForm(f => ({ ...f, last_name: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Employee ID" value={editForm.employee_id} onChange={e => setEditForm(f => ({ ...f, employee_id: e.target.value.toUpperCase() }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Display name" value={editForm.display_name} onChange={e => setEditForm(f => ({ ...f, display_name: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Job title" value={editForm.job_title} onChange={e => setEditForm(f => ({ ...f, job_title: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Department" value={editForm.department} onChange={e => setEditForm(f => ({ ...f, department: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Team" value={editForm.team} onChange={e => setEditForm(f => ({ ...f, team: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Phone" value={editForm.phone} onChange={e => setEditForm(f => ({ ...f, phone: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField label="Office" value={editForm.office_location} onChange={e => setEditForm(f => ({ ...f, office_location: e.target.value }))} fullWidth size="small" autoComplete="off" disabled={editLoading} />
+            </Grid>
+          </Grid>
+
           <FormControl size="small" fullWidth>
             <InputLabel>Role</InputLabel>
-            <Select
-              value={editForm.role}
-              label="Role"
-              onChange={(e: SelectChangeEvent) =>
-                setEditForm(f => ({
-                  ...f,
-                  role: e.target.value as EditForm['role'],
-                }))
-              }
-            >
+            <Select value={editForm.role} label="Role" onChange={(e: SelectChangeEvent) => setEditForm(f => ({ ...f, role: e.target.value as EditForm['role'] }))} disabled={editLoading}>
               <MenuItem value="USER">User</MenuItem>
               <MenuItem value="MANAGER">Manager</MenuItem>
               <MenuItem value="ADMIN">Admin</MenuItem>
@@ -902,39 +894,18 @@ export default function UserManagement() {
 
           <FormControl size="small" fullWidth>
             <InputLabel>Clearance Level</InputLabel>
-            <Select
-              value={String(editForm.clearance_level)}
-              label="Clearance Level"
-              onChange={(e: SelectChangeEvent) =>
-                setEditForm(f => ({
-                  ...f,
-                  clearance_level: Number(e.target.value) as EditForm['clearance_level'],
-                }))
-              }
-            >
+            <Select value={String(editForm.clearance_level)} label="Clearance Level" onChange={(e: SelectChangeEvent) => setEditForm(f => ({ ...f, clearance_level: Number(e.target.value) as EditForm['clearance_level'] }))} disabled={editLoading}>
               {([1, 2, 3, 4] as const).map(lvl => (
-                <MenuItem key={lvl} value={String(lvl)}>
-                  L{lvl} — {CLEARANCE_LABELS[lvl]}
-                </MenuItem>
+                <MenuItem key={lvl} value={String(lvl)}>L{lvl} — {CLEARANCE_LABELS[lvl]}</MenuItem>
               ))}
             </Select>
           </FormControl>
         </DialogContent>
 
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setEditUser(null)} disabled={editLoading}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleEdit}
-            disabled={editLoading}
-            sx={{ minWidth: 88 }}
-          >
-            {editLoading
-              ? <CircularProgress size={18} sx={{ color: 'inherit' }} />
-              : 'Save'
-            }
+          <Button onClick={() => setEditUser(null)} disabled={editLoading}>Cancel</Button>
+          <Button variant="contained" onClick={handleEdit} disabled={editLoading} sx={{ minWidth: 88 }}>
+            {editLoading ? <CircularProgress size={18} sx={{ color: 'inherit' }} /> : 'Save'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -959,21 +930,72 @@ export default function UserManagement() {
         </DialogContent>
 
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setDeleteUser(null)} disabled={deleteLoading}>
-            Cancel
+          <Button onClick={() => setDeleteUser(null)} disabled={deleteLoading}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={handleDelete} disabled={deleteLoading} sx={{ minWidth: 88 }}>
+            {deleteLoading ? <CircularProgress size={18} sx={{ color: 'inherit' }} /> : 'Delete'}
           </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={handleDelete}
-            disabled={deleteLoading}
-            sx={{ minWidth: 88 }}
-          >
-            {deleteLoading
-              ? <CircularProgress size={18} sx={{ color: 'inherit' }} />
-              : 'Delete'
-            }
+        </DialogActions>
+      </Dialog>
+
+      {/* ════════════════════════════════════════════════════════════════════
+          Reset Password Dialog
+      ════════════════════════════════════════════════════════════════════ */}
+      <Dialog
+        open={!!resetPwUser}
+        onClose={() => !resetPwLoading && setResetPwUser(null)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          Reset Password for {resetPwUser?.username}
+        </DialogTitle>
+
+        <DialogContent>
+          {resetPwResult ? (
+            <Box>
+              <Alert severity="success" sx={{ mb: 2 }}>
+                Password has been reset successfully.
+              </Alert>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                Temporary password:
+              </Typography>
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 2,
+                  fontFamily: 'monospace',
+                  fontSize: '1rem',
+                  wordBreak: 'break-all',
+                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
+                }}
+              >
+                {resetPwResult.replace(/.*Temporary password: /, '')}
+              </Paper>
+              <Typography variant="caption" color="textSecondary" sx={{ mt: 1, display: 'block' }}>
+                Share this password securely with the user. They should change it after first login.
+              </Typography>
+            </Box>
+          ) : (
+            <DialogContentText>
+              This will generate a temporary password for the user. They will need to change it on next login.
+            </DialogContentText>
+          )}
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={() => setResetPwUser(null)} disabled={resetPwLoading}>
+            {resetPwResult ? 'Close' : 'Cancel'}
           </Button>
+          {!resetPwResult && (
+            <Button
+              variant="contained"
+              onClick={handleResetPassword}
+              disabled={resetPwLoading}
+              sx={{ minWidth: 88 }}
+            >
+              {resetPwLoading ? <CircularProgress size={18} sx={{ color: 'inherit' }} /> : 'Reset'}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 

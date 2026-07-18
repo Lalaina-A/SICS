@@ -759,11 +759,12 @@ class AuthController {
         return;
       }
 
-      const { username, email, avatar_url } = req.body;
+      const { username, email, avatar_url, phone } = req.body;
       const updatedUser = await authService.updateProfile(user.id, {
         username,
         email,
         avatar_url,
+        phone,
       });
 
       res.status(200).json({
@@ -978,6 +979,249 @@ class AuthController {
       res.status(400).json({
         success: false,
         message: error.message || "Failed to delete user",
+      });
+    }
+  }
+
+  async updateUser(
+    req: Request,
+    res: Response<ApiResponse<UserDTO>>,
+  ): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: "User not authenticated",
+        });
+        return;
+      }
+
+      const { userId } = req.params;
+      const { username, email, role, clearance_level, employee_id, first_name, last_name, display_name, job_title, department, team, phone, office_location } = req.body;
+
+      const target = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { employee_profile: true },
+      });
+
+      if (!target) {
+        res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+        return;
+      }
+
+      if (username && username !== target.username) {
+        const existing = await prisma.user.findUnique({ where: { username } });
+        if (existing && existing.id !== userId) {
+          res.status(400).json({
+            success: false,
+            message: "Username is already taken",
+          });
+          return;
+        }
+      }
+
+      if (email && email !== target.email) {
+        const existing = await prisma.user.findUnique({ where: { email } });
+        if (existing && existing.id !== userId) {
+          res.status(400).json({
+            success: false,
+            message: "Email is already taken",
+          });
+          return;
+        }
+      }
+
+      const userData: any = {};
+      if (username) userData.username = username.toLowerCase();
+      if (email) userData.email = email.toLowerCase();
+      if (role) userData.role = role.toUpperCase();
+      if (clearance_level) userData.clearance_level = Math.min(Math.max(Number(clearance_level), 1), 4);
+
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: userData,
+        include: { employee_profile: true },
+      });
+
+      const profileData: any = {};
+      if (employee_id !== undefined) profileData.employee_id = employee_id;
+      if (first_name !== undefined) profileData.first_name = first_name;
+      if (last_name !== undefined) profileData.last_name = last_name;
+      if (display_name !== undefined) profileData.display_name = display_name;
+      if (job_title !== undefined) profileData.job_title = job_title;
+      if (department !== undefined) profileData.department = department;
+      if (team !== undefined) profileData.team = team;
+      if (phone !== undefined) profileData.phone = phone;
+      if (office_location !== undefined) profileData.office_location = office_location;
+
+      if (Object.keys(profileData).length > 0) {
+        if (target.employee_profile) {
+          await prisma.employeeProfile.update({
+            where: { user_id: userId },
+            data: profileData,
+          });
+        } else {
+          await prisma.employeeProfile.create({
+            data: {
+              user_id: userId,
+              employee_id: employee_id || userId.substring(0, 8).toUpperCase(),
+              first_name: first_name || "",
+              last_name: last_name || "",
+              ...profileData,
+            },
+          });
+        }
+      }
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: "ADMIN_USER_UPDATE",
+          status: "SUCCESS",
+          reason: `Updated user ${target.email}`,
+        },
+      });
+
+      const finalUser = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { employee_profile: true },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: normalizeUserDto(finalUser as UserDTO),
+        message: `Updated user ${updated.username}`,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || "Failed to update user",
+      });
+    }
+  }
+
+  async deactivateUser(
+    req: Request,
+    res: Response<ApiResponse<UserDTO>>,
+  ): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: "User not authenticated",
+        });
+        return;
+      }
+
+      const { userId } = req.params;
+
+      if (admin.id === userId) {
+        res.status(400).json({
+          success: false,
+          message: "You cannot deactivate your own account",
+        });
+        return;
+      }
+
+      const target = await prisma.user.findUnique({ where: { id: userId } });
+      if (!target) {
+        res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+        return;
+      }
+
+      const newActiveState = !target.is_active;
+
+      const updated = await prisma.user.update({
+        where: { id: userId },
+        data: { is_active: newActiveState },
+        include: { employee_profile: true },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: newActiveState ? "ADMIN_USER_ACTIVATE" : "ADMIN_USER_DEACTIVATE",
+          status: "SUCCESS",
+          reason: `${newActiveState ? "Activated" : "Deactivated"} user ${target.email}`,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: normalizeUserDto(updated as UserDTO),
+        message: `User ${updated.username} ${newActiveState ? "activated" : "deactivated"} successfully`,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || "Failed to update user status",
+      });
+    }
+  }
+
+  async adminResetPassword(
+    req: Request,
+    res: Response<ApiResponse>,
+  ): Promise<void> {
+    try {
+      const admin = req.user as UserDTO | undefined;
+
+      if (!admin) {
+        res.status(401).json({
+          success: false,
+          message: "User not authenticated",
+        });
+        return;
+      }
+
+      const { userId } = req.params;
+      const target = await prisma.user.findUnique({ where: { id: userId } });
+
+      if (!target) {
+        res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+        return;
+      }
+
+      const tempPassword = `Temp${Date.now().toString(36)}!${Math.random().toString(36).slice(2, 8)}`;
+
+      const { hash } = await import('bcryptjs');
+      const hashedPassword = await hash(tempPassword, 12);
+
+      await prisma.user.update({
+        where: { id: userId },
+        data: { password_hash: hashedPassword },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: admin.id,
+          action: "ADMIN_PASSWORD_RESET",
+          status: "SUCCESS",
+          reason: `Reset password for user ${target.email}`,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: `Password reset for ${target.username}. Temporary password: ${tempPassword}`,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || "Failed to reset password",
       });
     }
   }

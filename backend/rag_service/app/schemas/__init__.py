@@ -101,6 +101,7 @@ class RAGRequest(BaseModel):
 
 class CitationSource(BaseModel):
     """Citation source from document"""
+    index: Optional[int] = None
     chunk_id: str
     filename: str
     page: Optional[int] = None

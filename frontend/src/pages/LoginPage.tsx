@@ -7,7 +7,6 @@ import {
   Typography,
   Box,
   Link,
-  Alert,
   CircularProgress,
   Divider,
 } from "@mui/material";
@@ -15,21 +14,21 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import LockPersonIcon from "@mui/icons-material/LockPerson";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
+import { useNotificationStore } from "../store/notificationStore";
 
 const LoginPage = () => {
   const navigate = useNavigate();
   const { login, verifyTOTP } = useAuthStore();
+  const notifyError = useNotificationStore((s) => s.notifyError);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [showTOTP, setShowTOTP] = useState(false);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
     try {
       await login(email, password);
@@ -40,11 +39,7 @@ const LoginPage = () => {
         navigate("/dashboard");
       }
     } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          err.message ||
-          "Login failed. Please check your credentials.",
-      );
+      notifyError(err);
     } finally {
       setLoading(false);
     }
@@ -52,17 +47,12 @@ const LoginPage = () => {
 
   const handleTOTPSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
     try {
       await verifyTOTP(totpCode);
       navigate("/dashboard");
     } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          err.message ||
-          "Verification failed. Check the code and try again.",
-      );
+      notifyError(err);
     } finally {
       setLoading(false);
     }
@@ -72,7 +62,6 @@ const LoginPage = () => {
     useAuthStore.setState({ pendingTwoFA: false, twoFAToken: null });
     setShowTOTP(false);
     setTotpCode("");
-    setError("");
   };
 
   if (showTOTP) {
@@ -115,19 +104,12 @@ const LoginPage = () => {
 
           <Divider sx={{ mb: 3 }} />
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-
           <form onSubmit={handleTOTPSubmit}>
             <TextField
               fullWidth
               label="Authenticator Code"
               value={totpCode}
               onChange={(e) => {
-                setError("");
                 setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
               }}
               margin="normal"
@@ -201,12 +183,6 @@ const LoginPage = () => {
         >
           SICS Login
         </Typography>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
 
         <form onSubmit={handleLoginSubmit}>
           <TextField

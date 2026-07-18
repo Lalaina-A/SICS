@@ -25,15 +25,22 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
+  Collapse,
+  Stack,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
 } from "@mui/material";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import DeleteIcon from "@mui/icons-material/Delete";
-import UploadFileIcon from "@mui/icons-material/UploadFile";
+import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import VisibilityIcon from "@mui/icons-material/Visibility";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
 import api from "../api/client";
+import { useAuthStore } from "../store/authStore";
 import {
   SicsPageContainer,
   SicsSectionHeader,
@@ -95,8 +102,15 @@ const PHASE_LABELS: Record<string, string> = {
   embedding: "Generating embeddings & indexing",
 };
 
+interface UploadedFile {
+  name: string;
+  size: number;
+  status: "success" | "uploading" | "error";
+  message?: string;
+}
+
 export default function DocumentManager() {
-  const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,7 +132,88 @@ export default function DocumentManager() {
     severity: "success" | "error";
   }>({ open: false, message: "", severity: "success" });
 
+  // ── Upload state ──────────────────────────────────────────────────────────
+  const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
+  const [uploadFiles, setUploadFiles] = useState<UploadedFile[]>([]);
+  const [uploadLoading, setUploadLoading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [clearanceLevel, setClearanceLevel] = useState<number>(
+    user?.clearance_level ?? 1,
+  );
+  const inputRef = useRef<HTMLInputElement>(null);
+
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── Upload handlers ────────────────────────────────────────────────────────
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      handleFiles(e.target.files);
+    }
+  };
+
+  const handleFiles = async (fileList: FileList) => {
+    setUploadLoading(true);
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i];
+      const uploadedFile: UploadedFile = {
+        name: file.name,
+        size: file.size,
+        status: "uploading",
+      };
+      setUploadFiles((prev) => [...prev, uploadedFile]);
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("clearance_level", String(clearanceLevel));
+        await api.post("/rag/documents/upload", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        setUploadFiles((prev) =>
+          prev.map((f) =>
+            f.name === file.name
+              ? { ...f, status: "success", message: "Uploaded successfully" }
+              : f,
+          ),
+        );
+        // Refresh document list after successful upload
+        fetchDocuments();
+      } catch (err: unknown) {
+        const apiErr = err as {
+          response?: { data?: { detail?: string; message?: string } };
+        };
+        const message =
+          apiErr.response?.data?.detail ??
+          apiErr.response?.data?.message ??
+          "Upload failed";
+        setUploadFiles((prev) =>
+          prev.map((f) =>
+            f.name === file.name ? { ...f, status: "error", message } : f,
+          ),
+        );
+      }
+    }
+    setUploadLoading(false);
+  };
 
   const fetchDocuments = useCallback(async () => {
     try {
@@ -242,18 +337,162 @@ export default function DocumentManager() {
     <SicsPageContainer paddingY={4}>
       <SicsSectionHeader
         title="Documents"
-        subtitle="Manage your indexed knowledge base documents"
+        subtitle="Upload and manage your knowledge base documents"
         icon={<FolderOpenIcon />}
         action={
           <SicsPrimaryButton
-            startIcon={<UploadFileIcon />}
-            onClick={() => navigate("/documents")}
+            startIcon={<CloudUploadIcon />}
+            onClick={() => setUploadPanelOpen(!uploadPanelOpen)}
             size="small"
           >
-            Upload Document
+            {uploadPanelOpen ? "Hide Upload" : "Upload Document"}
           </SicsPrimaryButton>
         }
       />
+
+      {/* ── Upload Panel ────────────────────────────────────────────────────── */}
+      <Collapse in={uploadPanelOpen}>
+        <Paper
+          elevation={0}
+          sx={{
+            mb: 3,
+            p: 3,
+            border: 1,
+            borderColor: "divider",
+            borderRadius: 2,
+          }}
+        >
+          <Box sx={{ mb: 2, display: "flex", alignItems: "center", gap: 1.5 }}>
+            <CloudUploadIcon color="primary" fontSize="small" />
+            <Typography variant="subtitle1" fontWeight={700}>
+              Upload Documents
+            </Typography>
+          </Box>
+
+          <FormControl size="small" sx={{ minWidth: 220, mb: 2 }}>
+            <InputLabel id="clearance-level-label">Clearance Level</InputLabel>
+            <Select
+              labelId="clearance-level-label"
+              value={clearanceLevel}
+              label="Clearance Level"
+              onChange={(e) => setClearanceLevel(Number(e.target.value))}
+            >
+              {(
+                [
+                  { value: 1, label: "1 — Public" },
+                  { value: 2, label: "2 — Internal" },
+                  { value: 3, label: "3 — Confidential" },
+                  { value: 4, label: "4 — Secret" },
+                ] as const
+              )
+                .filter((opt) => opt.value <= (user?.clearance_level ?? 1))
+                .map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
+            </Select>
+          </FormControl>
+
+          <Paper
+            elevation={0}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            sx={{
+              p: 3,
+              textAlign: "center",
+              cursor: "pointer",
+              backgroundColor: dragActive
+                ? "action.hover"
+                : "grey.50",
+              transition: "all 0.3s ease",
+              border: dragActive
+                ? "2px dashed primary.main"
+                : "2px dashed grey.400",
+              borderRadius: 1,
+              mb: 2,
+            }}
+            onClick={() => inputRef.current?.click()}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={handleChange}
+              accept=".pdf,.docx,.doc,.xlsx,.xls,.txt"
+            />
+            <CloudUploadIcon sx={{ fontSize: 40, color: "primary.main", mb: 1 }} />
+            <Typography variant="subtitle2" gutterBottom>
+              {dragActive ? "Drop files here" : "Drag and drop files here"}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+              or click to select files
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Supported: PDF, DOCX, XLSX, TXT
+            </Typography>
+            <Box sx={{ mt: 1.5 }}>
+              <Button variant="contained" size="small" component="span">
+                Select Files
+              </Button>
+            </Box>
+          </Paper>
+
+          {uploadFiles.length > 0 && (
+            <Stack spacing={0.75}>
+              {uploadFiles.map((file, index) => (
+                <Box
+                  key={index}
+                  sx={{
+                    p: 1.5,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    bgcolor:
+                      file.status === "success"
+                        ? "success.light"
+                        : file.status === "error"
+                          ? "error.light"
+                          : "grey.100",
+                    borderRadius: 1,
+                  }}
+                >
+                  <Box>
+                    <Typography variant="body2" fontWeight={500}>
+                      {file.name}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {(file.size / 1024 / 1024).toFixed(2)} MB
+                    </Typography>
+                  </Box>
+                  <Box sx={{ textAlign: "right" }}>
+                    {file.status === "uploading" ? (
+                      <CircularProgress size={18} />
+                    ) : (
+                      <Typography
+                        variant="caption"
+                        fontWeight={600}
+                        color={
+                          file.status === "success"
+                            ? "success.main"
+                            : file.status === "error"
+                              ? "error.main"
+                              : "text.secondary"
+                        }
+                      >
+                        {file.message || file.status}
+                      </Typography>
+                    )}
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </Paper>
+      </Collapse>
 
       {loading ? (
         <SicsLoadingState />
@@ -278,7 +517,7 @@ export default function DocumentManager() {
           action={
             <SicsPrimaryButton
               startIcon={<UploadFileIcon />}
-              onClick={() => navigate("/documents")}
+              onClick={() => setUploadPanelOpen(true)}
               sx={{ mt: 1 }}
             >
               Upload Document

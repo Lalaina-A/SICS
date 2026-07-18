@@ -165,6 +165,7 @@ services:
       EMBEDDING_MODEL: all-MiniLM-L6-v2
       GAP_CONFIDENCE_THRESHOLD: 0.7
       MIN_CONTEXT_SIMILARITY: "0.35"
+      CHUNK_SIZE: "1024"
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       PORT: 8001
     volumes:
@@ -192,6 +193,7 @@ services:
       DATABASE_URL: postgresql+psycopg://sics_admin:${ADMIN_DB_PASSWORD:-password}@admin-db:5432/sics_admin
       SOCIAL_SERVICE_URL: http://social-service:3002
       RAG_SERVICE_URL: http://rag-service:8001
+      AUTH_SERVICE_URL: http://auth-service:3001
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-sics-internal-token-dev}
       PORT: 8002

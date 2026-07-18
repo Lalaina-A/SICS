@@ -27,22 +27,21 @@ async def health_check():
 async def check_all_services():
     """Check health of all services"""
     services = {
-        "auth_service": settings.auth_service_url,
-        "rag_service": settings.rag_service_url,
-        "social_service": settings.social_service_url
+        "auth_service": {"url": f"{settings.auth_service_url}/health", "method": "get"},
+        "rag_service": {"url": f"{settings.rag_service_url}/health", "method": "get"},
+        "social_service": {"url": f"{settings.social_service_url}/internal/chat/health", "method": "post"}
     }
     
     results = {}
     async with httpx.AsyncClient() as client:
-        for service_name, service_url in services.items():
+        for service_name, cfg in services.items():
             try:
-                # Try to reach service health endpoint
-                response = await client.get(
-                    f"{service_url}/health",
-                    timeout=3.0
-                )
+                if cfg["method"] == "post":
+                    response = await client.post(cfg["url"], timeout=3.0)
+                else:
+                    response = await client.get(cfg["url"], timeout=3.0)
                 results[service_name] = {
-                    "status": "healthy" if response.status_code == 200 else "unhealthy",
+                    "status": "healthy" if response.status_code in (200, 201) else "unhealthy",
                     "response_time": response.elapsed.total_seconds(),
                     "last_check": datetime.utcnow().isoformat()
                 }

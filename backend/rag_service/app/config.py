@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # Document Processing
     MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", 100))
     ALLOWED_DOCUMENT_TYPES: str = os.getenv("ALLOWED_DOCUMENT_TYPES", "pdf,docx,xlsx,pptx,txt,html")
-    CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", 512))
+    CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", 1024))
     CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", 128))
 
     # Embeddings

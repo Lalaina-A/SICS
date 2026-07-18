@@ -7,6 +7,7 @@ import {
   Chip,
   Divider,
   Paper,
+  Button,
 } from "@mui/material";
 import { useState, useEffect } from "react";
 import FeedbackIcon from "@mui/icons-material/Feedback";
@@ -15,6 +16,7 @@ import StarBorderIcon from "@mui/icons-material/StarBorder";
 import StarHalfIcon from "@mui/icons-material/StarHalf";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import api from "../api/client";
 import {
   SicsPageContainer,
@@ -340,9 +342,16 @@ export default function FeedbackViewer() {
         <SicsLoadingState />
       ) : error ? (
         <Paper sx={{ p: 4, textAlign: "center" }}>
-          <Typography color="error">
+          <Typography color="error" sx={{ mb: 2 }}>
             Failed to load feedback. Please try again later.
           </Typography>
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={fetchFeedback}
+          >
+            Retry
+          </Button>
         </Paper>
       ) : entries.length === 0 ? (
         <SicsEmptyState

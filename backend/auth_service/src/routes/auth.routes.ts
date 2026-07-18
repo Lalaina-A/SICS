@@ -141,6 +141,27 @@ router.put(
   authController.updateUserRole
 );
 
+router.put(
+  '/admin/users/:userId',
+  authenticateToken,
+  requireRole(['ADMIN']),
+  authController.updateUser
+);
+
+router.put(
+  '/admin/users/:userId/deactivate',
+  authenticateToken,
+  requireRole(['ADMIN']),
+  authController.deactivateUser
+);
+
+router.post(
+  '/admin/users/:userId/reset-password',
+  authenticateToken,
+  requireRole(['ADMIN']),
+  authController.adminResetPassword
+);
+
 router.post(
   '/admin/users',
   authenticateToken,

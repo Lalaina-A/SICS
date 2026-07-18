@@ -6,13 +6,27 @@ from datetime import datetime, timedelta
 
 from app.database import get_db
 from app.models import AuditLog
-from app.schemas import AuditLogSchema, CreateAuditLogSchema
+from app.schemas import AuditLogResponse, CreateAuditLogSchema
 from app.config import settings
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 
-@router.post("/logs", response_model=AuditLogSchema)
+def _audit_to_response(log: AuditLog) -> dict:
+    return {
+        "id": log.id,
+        "user_id": log.user_id,
+        "action": log.action,
+        "resource_type": log.resource_type,
+        "resource_id": getattr(log, "resource_id", None),
+        "details": getattr(log, "changes", None),
+        "ip_address": getattr(log, "ip_address", None),
+        "status": getattr(log, "reason", None) or "success",
+        "created_at": log.created_at,
+    }
+
+
+@router.post("/logs", response_model=AuditLogResponse)
 async def create_audit_log(
     audit_data: CreateAuditLogSchema,
     db: Session = Depends(get_db)
@@ -24,20 +38,20 @@ async def create_audit_log(
             action=audit_data.action,
             resource_type=audit_data.resource_type,
             resource_id=audit_data.resource_id,
-            details=audit_data.details,
+            changes=audit_data.changes,
+            reason=audit_data.reason,
             ip_address=audit_data.ip_address,
-            status=audit_data.status
         )
         db.add(new_log)
         db.commit()
         db.refresh(new_log)
-        return new_log
+        return _audit_to_response(new_log)
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/logs", response_model=List[AuditLogSchema])
+@router.get("/logs", response_model=List[AuditLogResponse])
 async def list_audit_logs(
     user_id: int = Query(None),
     action: str = Query(None),
@@ -50,7 +64,6 @@ async def list_audit_logs(
     """List audit logs with filtering"""
     query = db.query(AuditLog)
     
-    # Apply filters
     if user_id:
         query = query.filter(AuditLog.user_id == user_id)
     if action:
@@ -58,16 +71,14 @@ async def list_audit_logs(
     if resource_type:
         query = query.filter(AuditLog.resource_type == resource_type)
     
-    # Filter by date range
     start_date = datetime.utcnow() - timedelta(days=days)
     query = query.filter(AuditLog.created_at >= start_date)
     
-    # Order by newest first
     logs = query.order_by(AuditLog.created_at.desc()).offset(skip).limit(limit).all()
-    return logs
+    return [_audit_to_response(log) for log in logs]
 
 
-@router.get("/logs/{log_id}", response_model=AuditLogSchema)
+@router.get("/logs/{log_id}", response_model=AuditLogResponse)
 async def get_audit_log(
     log_id: int,
     db: Session = Depends(get_db)
@@ -76,7 +87,7 @@ async def get_audit_log(
     log = db.query(AuditLog).filter(AuditLog.id == log_id).first()
     if not log:
         raise HTTPException(status_code=404, detail="Audit log not found")
-    return log
+    return _audit_to_response(log)
 
 
 @router.delete("/logs")

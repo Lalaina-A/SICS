@@ -13,10 +13,12 @@ import {
   Select,
   FormControl,
   InputLabel,
+  Button,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
 import { useState, useEffect } from "react";
 import HistoryIcon from "@mui/icons-material/History";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import {
@@ -145,9 +147,16 @@ export default function QueryHistory() {
         <SicsLoadingState />
       ) : error ? (
         <Paper sx={{ p: 4, textAlign: "center" }}>
-          <Typography color="error">
+          <Typography color="error" sx={{ mb: 2 }}>
             Failed to load query history. Please try again later.
           </Typography>
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={() => fetchData(days)}
+          >
+            Retry
+          </Button>
         </Paper>
       ) : recentGaps.length === 0 ? (
         <SicsEmptyState

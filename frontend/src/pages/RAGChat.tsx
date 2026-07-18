@@ -33,6 +33,7 @@ import ChatIcon from "@mui/icons-material/Chat";
 import DeleteIcon from "@mui/icons-material/Delete";
 import MenuIcon from "@mui/icons-material/Menu";
 import DescriptionIcon from "@mui/icons-material/Description";
+import ReactMarkdown from "react-markdown";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 
@@ -274,10 +275,9 @@ const RAGChat = () => {
                 const last = next[next.length - 1];
                 if (last?.role === "assistant" && last.streaming) {
                   const chunk = event.data as string;
-                  const needsSpace = last.content.length > 0 && !last.content.endsWith(" ") && !chunk.startsWith(" ");
                   next[next.length - 1] = {
                     ...last,
-                    content: last.content + (needsSpace ? " " : "") + chunk,
+                    content: last.content + chunk,
                   };
                 }
                 return next;
@@ -724,12 +724,18 @@ const RAGChat = () => {
                             ? "#ffffff"
                             : theme.palette.text.primary,
                         fontWeight: 500,
-                        whiteSpace: "pre-wrap",
                         // Reserve a bit of right padding when share icon is visible
                         pr: isCompleted ? "28px" : 0,
+                        "& p": { m: 0 },
+                        "& ul, & ol": { m: 0, pl: 2 },
+                        "& strong": { fontWeight: 700 },
                       }}
                     >
-                      {msg.content}
+                      {msg.role === "user" ? (
+                        msg.content
+                      ) : (
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      )}
                     {msg.streaming && !msg.content && (
                       <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", py: 0.5 }}>
                         {[0, 1, 2].map((i) => (

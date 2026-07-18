@@ -31,7 +31,7 @@ const quickActions = [
     description: "Upload or manage files",
     icon: <FolderIcon sx={{ fontSize: 32 }} />,
     color: "#58a6ff",
-    path: "/documents",
+    path: "/manage-documents",
   },
 ];
 

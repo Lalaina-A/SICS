@@ -6,7 +6,6 @@ import {
   Typography,
   useTheme,
   Card,
-  Avatar,
   List,
   ListItem,
   ListItemAvatar,
@@ -39,6 +38,7 @@ import LockIcon from '@mui/icons-material/Lock'
 import io, { Socket } from 'socket.io-client'
 import api from '../api/client'
 import { useAuthStore } from '../store/authStore'
+import UserAvatar from '../components/UserAvatar'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -614,16 +614,14 @@ const ChatPage = () => {
                             },
                           }}
                         >
-                          <Avatar sx={{
-                            src: other?.avatar_url ?? undefined,
-                            bgcolor: theme.palette.primary.main,
-                            width: 36,
-                            height: 36,
-                            fontSize: '1rem',
-                            fontWeight: 600,
-                          }}>
-                            {!other?.avatar_url && (other?.username?.[0]?.toUpperCase() ?? '?')}
-                          </Avatar>
+                          <UserAvatar
+                            src={other?.avatar_url}
+                            username={other?.username}
+                            size={36}
+                            sx={{
+                              bgcolor: theme.palette.primary.main,
+                            }}
+                          />
                         </Badge>
                       </ListItemAvatar>
                       <ListItemText
@@ -661,9 +659,9 @@ const ChatPage = () => {
                     }}
                   >
                     <ListItemAvatar sx={{ minWidth: 48 }}>
-                      <Avatar sx={{ bgcolor: theme.palette.secondary.main, width: 36, height: 36 }}>
+                      <UserAvatar size={36} sx={{ bgcolor: theme.palette.secondary.main }}>
                         {channel.is_private ? <LockIcon fontSize="small" /> : <GroupIcon fontSize="small" />}
-                      </Avatar>
+                      </UserAvatar>
                     </ListItemAvatar>
                     <Box sx={{ flex: 1, overflow: 'hidden' }}>
                       <Stack direction="row" alignItems="center" gap={0.75} sx={{ mb: 0.25 }}>
@@ -741,19 +739,20 @@ const ChatPage = () => {
               alignItems: 'center',
               gap: 2,
             }}>
-              <Avatar
+              <UserAvatar
+                src={activeConversationId ? activeOtherParticipant?.avatar_url : undefined}
+                username={activeConversationId ? activeOtherParticipant?.username : undefined}
+                size={40}
                 onClick={() => activeConversationId && activeOtherParticipant && navigate(`/profile/${activeOtherParticipant.id}`)}
                 sx={{
                   bgcolor: activeConversationId ? theme.palette.primary.main : theme.palette.secondary.main,
-                  width: 40,
-                  height: 40,
                   cursor: activeConversationId ? 'pointer' : 'default',
                   transition: 'transform 0.2s ease',
                   '&:hover': activeConversationId ? { transform: 'scale(1.1)' } : {},
                 }}
               >
-                {activeConversationId ? <PersonIcon /> : <GroupIcon />}
-              </Avatar>
+                {!activeConversationId && <GroupIcon />}
+              </UserAvatar>
 
               <Box sx={{ flex: 1 }}>
                 <Typography
@@ -835,21 +834,18 @@ const ChatPage = () => {
                       }}
                     >
                       {!isMine && (
-                        <Avatar
+                        <UserAvatar
+                          src={getUserById(msg.sender_id)?.avatar_url}
+                          username={msg.username}
+                          size={32}
                           onClick={() => navigate(`/profile/${msg.sender_id}`)}
                           sx={{
-                            width: 32,
-                            height: 32,
                             bgcolor: theme.palette.primary.main,
-                            fontSize: 13,
-                            fontWeight: 700,
                             cursor: 'pointer',
                             transition: 'transform 0.2s ease',
                             '&:hover': { transform: 'scale(1.1)' },
                           }}
-                        >
-                          {msg.username?.[0]?.toUpperCase() ?? '?'}
-                        </Avatar>
+                        />
                       )}
 
                       <Box sx={{ maxWidth: '75%' }}>
@@ -1065,9 +1061,12 @@ const ChatPage = () => {
                         },
                       }}
                     >
-                      <Avatar sx={{ bgcolor: theme.palette.primary.main, width: 36, height: 36, fontSize: '1rem' }}>
-                        {u.username[0].toUpperCase()}
-                      </Avatar>
+                      <UserAvatar
+                        src={u.avatar_url}
+                        username={u.username}
+                        size={36}
+                        sx={{ bgcolor: theme.palette.primary.main }}
+                      />
                     </Badge>
                   </ListItemAvatar>
                   <ListItemText

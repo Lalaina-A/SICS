@@ -8,7 +8,6 @@ import {
   useTheme,
   Typography,
   IconButton,
-  Avatar,
   Tooltip,
   useMediaQuery,
   Dialog,
@@ -34,9 +33,9 @@ import RateReviewIcon from "@mui/icons-material/RateReview";
 import ListAltIcon from "@mui/icons-material/ListAlt";
 import BadgeIcon from "@mui/icons-material/Badge";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
-import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuthStore } from "../store/authStore";
+import UserAvatar from "./UserAvatar";
 
 const drawerWidth = 280;
 const collapsedDrawerWidth = 88;
@@ -68,23 +67,32 @@ export const Sidebar = ({
     if (setOpen) setOpen(!isOpen);
   };
 
+  const isManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const isAdmin = user?.role === "ADMIN";
+
   const navItems = [
-    { label: "Dashboard", path: "/dashboard", icon: <DashboardIcon /> },
+    ...(!isAdmin
+      ? [{ label: "Dashboard", path: "/dashboard", icon: <DashboardIcon /> }]
+      : []
+    ),
     { label: "RAG Chat", path: "/rag", icon: <SmartToyIcon /> },
     { label: "Query History", path: "/query-history", icon: <HistoryIcon /> },
     { label: "Chat", path: "/chat", icon: <ChatIcon /> },
     { label: "Channels", path: "/channels", icon: <ForumIcon /> },
     { label: "Directory", path: "/directory", icon: <BadgeIcon /> },
     { label: "Documents", path: "/manage-documents", icon: <FolderIcon /> },
-    { label: "Upload", path: "/documents", icon: <CloudUploadIcon /> },
+    { label: "Submit Feedback", path: "/feedback/submit", icon: <RateReviewIcon /> },
   ];
 
-  if (user?.role === "ADMIN" || user?.role === "MANAGER") {
+  if (isManager) {
     navItems.push({
-      label: "Admin Dashboard",
+      label: isAdmin ? "Dashboard" : "Admin Dashboard",
       path: "/admin",
       icon: <SettingsIcon />,
     });
+  }
+
+  if (isManager) {
     navItems.push({
       label: "Audit Logs",
       path: "/audit-logs",
@@ -102,7 +110,7 @@ export const Sidebar = ({
     });
   }
 
-  if (user?.role === "ADMIN") {
+  if (isAdmin) {
     navItems.push({
       label: "User Management",
       path: "/users",
@@ -166,18 +174,15 @@ export const Sidebar = ({
         >
           {isOpen ? (
             <>
-              <Avatar
+              <UserAvatar
+                src={user?.avatar_url ?? user?.avatar}
+                username={user?.username}
+                size={32}
                 sx={{
-                  width: 32,
-                  height: 32,
                   bgcolor: "primary.main",
-                  fontSize: 14,
-                  fontWeight: 700,
                   transition: "all 0.2s ease",
                 }}
-              >
-                {user?.username?.charAt(0).toUpperCase() || "U"}
-              </Avatar>
+              />
               <Typography
                 variant="h6"
                 fontWeight={700}

@@ -99,11 +99,12 @@ async def generate_with_rag(
         # Create citation sources
         sources = [
             CitationSource(
+                index=i,
                 chunk_id=r.get("chunk_id"),
                 filename=r.get("filename", "Unknown"),
                 page=r.get("page")
             )
-            for r in allowed_results[:settings.MAX_CONTEXT_CHUNKS]
+            for i, r in enumerate(allowed_results[:settings.MAX_CONTEXT_CHUNKS], 1)
         ] if request.include_sources else []
 
         processing_time = (time.time() - start_time) * 1000
@@ -163,12 +164,13 @@ async def stream_rag_generation(
                     "type": "sources",
                     "data": [
                         {
+                            "index": i,
                             "chunk_id": r.get("chunk_id"),
                             "filename": r.get("filename"),
                             "score": r.get("score"),
                             "content": r.get("content")
                         }
-                        for r in allowed_results
+                        for i, r in enumerate(allowed_results, 1)
                     ]
                 }) + "\n"
 

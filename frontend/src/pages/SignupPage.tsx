@@ -7,22 +7,22 @@ import {
   Typography,
   Box,
   Link,
-  Alert,
   CircularProgress,
 } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
+import { useNotificationStore } from "../store/notificationStore";
 
 const SignupPage = () => {
   const navigate = useNavigate();
   const { signup } = useAuthStore();
+  const { notify, notifyError } = useNotificationStore();
   const [formData, setFormData] = useState({
     email: "",
     username: "",
     password: "",
     confirmPassword: "",
   });
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -31,11 +31,10 @@ const SignupPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
 
     if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match");
+      notify("Passwords do not match", "warning");
       setLoading(false);
       return;
     }
@@ -44,7 +43,7 @@ const SignupPage = () => {
       await signup(formData.email, formData.username, formData.password);
       navigate("/dashboard");
     } catch (err: any) {
-      setError(err.response?.data?.detail || "Signup failed");
+      notifyError(err);
     } finally {
       setLoading(false);
     }
@@ -65,12 +64,6 @@ const SignupPage = () => {
         >
           Create Account
         </Typography>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
 
         <form onSubmit={handleSubmit}>
           <TextField

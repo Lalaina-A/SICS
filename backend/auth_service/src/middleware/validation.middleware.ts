@@ -165,6 +165,9 @@ export const schemas = {
     email: Joi.string().email().lowercase().messages({
       "string.email": "Please provide a valid email address",
     }),
+    phone: Joi.string().trim().max(40).allow("", null).optional().messages({
+      "string.max": "Phone number must not exceed 40 characters",
+    }),
     avatar_url: Joi.alternatives()
       .try(
         Joi.string().uri({ scheme: ["http", "https"] }),
