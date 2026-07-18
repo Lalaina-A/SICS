@@ -90,6 +90,12 @@ export default function ProfilePage() {
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // ── Change password state ──────────────────────────────────────────────────
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+
   // ── Snackbar ───────────────────────────────────────────────────────────────
   const [snackbar, setSnackbar] = useState<SnackbarState>({
     open: false,
@@ -142,6 +148,37 @@ export default function ProfilePage() {
     setEditUsername("");
     setEditEmail("");
     setEditPhone("");
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword.trim() || !newPassword.trim()) {
+      showSnackbar("Please fill in all fields.", "error");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showSnackbar("New passwords do not match.", "error");
+      return;
+    }
+    if (newPassword.length < 8 || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/.test(newPassword)) {
+      showSnackbar("Password must be at least 8 characters with uppercase, lowercase, numbers, and special characters.", "error");
+      return;
+    }
+
+    setPasswordSaving(true);
+    try {
+      await api.post("/auth/change-password", {
+        currentPassword,
+        newPassword,
+      });
+      showSnackbar("Password changed successfully.", "success");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      showSnackbar(err?.response?.data?.message || "Failed to change password.", "error");
+    } finally {
+      setPasswordSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -418,10 +455,16 @@ export default function ProfilePage() {
             {...a11yProps(1)}
           />
           <Tab
+            icon={<KeyIcon />}
+            iconPosition="start"
+            label="Change Password"
+            {...a11yProps(2)}
+          />
+          <Tab
             icon={<SecurityIcon />}
             iconPosition="start"
             label="Security Sessions"
-            {...a11yProps(2)}
+            {...a11yProps(3)}
           />
         </Tabs>
       </Paper>
@@ -864,8 +907,49 @@ export default function ProfilePage() {
           </Box>
         </CustomTabPanel>
 
-        {/* ── Tab 2: Security Sessions ───────────────────────────────── */}
+        {/* ── Tab 2: Change Password ────────────────────────────────── */}
         <CustomTabPanel value={tabValue} index={2}>
+          <Typography variant="h5" sx={{ mb: 3 }}>
+            Change Password
+          </Typography>
+          <Box sx={{ maxWidth: 400, display: "flex", flexDirection: "column", gap: 2.5 }}>
+            <TextField
+              label="Current Password"
+              type="password"
+              fullWidth
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+            />
+            <TextField
+              label="New Password"
+              type="password"
+              fullWidth
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              helperText="Min 8 chars: uppercase, lowercase, number, special character"
+              FormHelperTextProps={{ sx: { fontSize: "0.75rem" } }}
+            />
+            <TextField
+              label="Confirm New Password"
+              type="password"
+              fullWidth
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+            <Button
+              variant="contained"
+              disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword}
+              onClick={handleChangePassword}
+              sx={{ alignSelf: "flex-start", mt: 1, textTransform: "none" }}
+            >
+              {passwordSaving ? <CircularProgress size={20} sx={{ mr: 1 }} /> : null}
+              {passwordSaving ? "Saving..." : "Change Password"}
+            </Button>
+          </Box>
+        </CustomTabPanel>
+
+        {/* ── Tab 3: Security Sessions ───────────────────────────────── */}
+        <CustomTabPanel value={tabValue} index={3}>
           <Typography variant="h5" sx={{ mb: 3 }}>
             Login Sessions &amp; Security
           </Typography>

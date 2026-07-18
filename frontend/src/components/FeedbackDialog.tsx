@@ -40,6 +40,7 @@ export default function FeedbackDialog({
     setSubmitting(true);
     try {
       await api.post("/admin/audit/logs", {
+        user_id: user?.id,
         action: "FEEDBACK",
         resource_type: "USER_FEEDBACK",
         changes: {

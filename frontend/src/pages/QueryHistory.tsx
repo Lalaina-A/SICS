@@ -108,7 +108,6 @@ export default function QueryHistory() {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Query History"
-        subtitle="Your RAG query activity and detected knowledge gaps"
         icon={<HistoryIcon />}
         action={
           <FormControl size="small" sx={{ minWidth: 140 }}>

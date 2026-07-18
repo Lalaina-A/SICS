@@ -99,6 +99,12 @@ router.post(
 );
 
 router.post(
+  '/change-password',
+  authenticateToken,
+  authController.changePassword
+);
+
+router.post(
   '/logout',
   authenticateToken,
   authController.logout

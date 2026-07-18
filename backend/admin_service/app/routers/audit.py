@@ -1,4 +1,5 @@
 """Audit logging router"""
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List
@@ -34,7 +35,8 @@ async def create_audit_log(
     """Create audit log entry"""
     try:
         new_log = AuditLog(
-            user_id=audit_data.user_id,
+            id=str(uuid.uuid4()),
+            user_id=audit_data.user_id or "system",
             action=audit_data.action,
             resource_type=audit_data.resource_type,
             resource_id=audit_data.resource_id,
@@ -51,17 +53,17 @@ async def create_audit_log(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/logs", response_model=List[AuditLogResponse])
+@router.get("/logs")
 async def list_audit_logs(
-    user_id: int = Query(None),
+    user_id: str = Query(None),
     action: str = Query(None),
     resource_type: str = Query(None),
     days: int = Query(30, ge=1, le=365),
     skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(25, ge=1, le=500),
     db: Session = Depends(get_db)
 ):
-    """List audit logs with filtering"""
+    """List audit logs with filtering and total count"""
     query = db.query(AuditLog)
     
     if user_id:
@@ -74,8 +76,9 @@ async def list_audit_logs(
     start_date = datetime.utcnow() - timedelta(days=days)
     query = query.filter(AuditLog.created_at >= start_date)
     
+    total = query.count()
     logs = query.order_by(AuditLog.created_at.desc()).offset(skip).limit(limit).all()
-    return [_audit_to_response(log) for log in logs]
+    return {"total": total, "logs": [_audit_to_response(log) for log in logs]}
 
 
 @router.get("/logs/{log_id}", response_model=AuditLogResponse)

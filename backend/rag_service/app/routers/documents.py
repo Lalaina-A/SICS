@@ -7,7 +7,9 @@ import shutil
 import uuid
 from typing import List, Optional
 
+import requests
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -266,6 +268,121 @@ async def delete_document(
         logger.error(f"Failed to delete document {doc_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to delete document"
+        )
+
+
+class UpdateClearanceRequest(BaseModel):
+    clearance_level: int
+
+
+@router.patch("/{doc_id}/clearance")
+async def update_document_clearance(
+    doc_id: str,
+    body: UpdateClearanceRequest,
+    db: Session = Depends(get_db),
+    user_data: dict = Depends(verify_jwt_token),
+):
+    """Update a document's clearance level — ADMIN only.
+
+    Upgrading (e.g. L1→L4): instant, restricts access.
+    Downgrading (e.g. L4→L1): instant, broadens access — logged for audit.
+    Qdrant vector metadata is updated in-place so RAG retrieval respects the new level immediately.
+    """
+    try:
+        if user_data.get("role") != "ADMIN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only admins can change document clearance",
+            )
+
+        new_level = body.clearance_level
+        if new_level not in (1, 2, 3, 4):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Clearance level must be 1, 2, 3, or 4",
+            )
+
+        doc = db.query(Document).filter(Document.id == doc_id).first()
+        if not doc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+        old_level = doc.clearance_level
+        if old_level == new_level:
+            return {"success": True, "message": "Clearance level unchanged", "old_level": old_level, "new_level": new_level}
+
+        is_downgrade = new_level < old_level
+
+        # 1. Update PostgreSQL
+        doc.clearance_level = new_level
+        db.commit()
+
+        # 2. Update Qdrant vector metadata for all chunks of this document
+        from qdrant_client.models import FieldCondition, Filter, MatchValue, PointIdsList
+
+        try:
+            # Find all Qdrant points for this document
+            scroll_result = vector_search.client.scroll(
+                collection_name="documents",
+                scroll_filter=Filter(
+                    must=[FieldCondition(key="document_id", match=MatchValue(value=doc_id))]
+                ),
+                with_payload=["chunk_id"],
+                with_vectors=False,
+                limit=10000,
+            )
+            points = scroll_result[0]
+
+            if points:
+                point_ids = [p.id for p in points]
+                vector_search.client.set_payload(
+                    collection_name="documents",
+                    payload={"clearance_level": new_level},
+                    points=PointIdsList(points=point_ids),
+                )
+                logger.info(f"✓ Updated clearance on {len(point_ids)} Qdrant vectors for document {doc_id}")
+        except Exception as e:
+            logger.warning(f"Qdrant metadata update failed (DB is updated): {e}")
+
+        # 3. Log to admin audit service
+        try:
+            requests.post(
+                f"{settings.ADMIN_SERVICE_URL}/audit/logs",
+                json={
+                    "user_id": user_data["user_id"],
+                    "action": "CLEARANCE_CHANGE",
+                    "resource_type": "DOCUMENT",
+                    "resource_id": doc_id,
+                    "changes": {
+                        "filename": doc.filename,
+                        "old_clearance": old_level,
+                        "new_clearance": new_level,
+                        "direction": "downgrade" if is_downgrade else "upgrade",
+                    },
+                    "reason": f"Clearance changed from L{old_level} to L{new_level} by admin {user_data['user_id']}",
+                },
+                headers={"Authorization": f"Bearer {settings.INTERNAL_SERVICE_TOKEN}"},
+                timeout=5,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to create audit log: {e}")
+
+        direction = "Downgraded" if is_downgrade else "Upgraded"
+        logger.info(f"✓ {direction} document {doc.filename} from L{old_level} to L{new_level}")
+
+        return {
+            "success": True,
+            "message": f"Document clearance updated from L{old_level} to L{new_level}",
+            "old_level": old_level,
+            "new_level": new_level,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to update clearance for document {doc_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update document clearance",
         )
 
 

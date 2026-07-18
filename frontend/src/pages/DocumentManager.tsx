@@ -136,6 +136,10 @@ export default function DocumentManager() {
   const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [clearanceTarget, setClearanceTarget] = useState<Document | null>(null);
+  const [newClearance, setNewClearance] = useState<number>(1);
+  const [clearanceLoading, setClearanceLoading] = useState(false);
+
   const [detailDoc, setDetailDoc] = useState<Document | null>(null);
   const [chunks, setChunks] = useState<Chunk[]>([]);
   const [chunksLoading, setChunksLoading] = useState(false);
@@ -310,6 +314,39 @@ export default function DocumentManager() {
     }
   };
 
+  const handleClearanceChange = async () => {
+    if (!clearanceTarget) return;
+    setClearanceLoading(true);
+    try {
+      await api.patch(`/rag/documents/${clearanceTarget.id}/clearance`, {
+        clearance_level: newClearance,
+      });
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === clearanceTarget.id ? { ...d, clearance_level: newClearance } : d,
+        ),
+      );
+      const direction = newClearance < clearanceTarget.clearance_level ? "downgraded" : "upgraded";
+      setSnackbar({
+        open: true,
+        message: `"${clearanceTarget.filename}" ${direction} to L${newClearance}.`,
+        severity: "success",
+      });
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: { data?: { detail?: string; message?: string } };
+      };
+      const message =
+        apiErr.response?.data?.detail ??
+        apiErr.response?.data?.message ??
+        "Failed to update clearance.";
+      setSnackbar({ open: true, message, severity: "error" });
+    } finally {
+      setClearanceLoading(false);
+      setClearanceTarget(null);
+    }
+  };
+
   const handleSnackbarClose = (_: unknown, reason?: string) => {
     if (reason === "clickaway") return;
     setSnackbar((prev) => ({ ...prev, open: false }));
@@ -351,7 +388,6 @@ export default function DocumentManager() {
     <SicsPageContainer paddingY={4}>
       <SicsSectionHeader
         title="Documents"
-        subtitle="Upload and manage your knowledge base documents"
         icon={<FolderOpenIcon />}
         action={
           <SicsPrimaryButton
@@ -598,22 +634,48 @@ export default function DocumentManager() {
                       )}
                       {renderProgress(doc)}
                     </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={
-                          CLEARANCE_SHORT[doc.clearance_level] ??
-                          `L${doc.clearance_level}`
-                        }
-                        size="small"
-                        sx={{
-                          bgcolor: CLEARANCE_COLORS[doc.clearance_level] ?? "#8b949e",
-                          color: "#fff",
-                          fontWeight: 700,
-                          fontSize: "0.6875rem",
-                          minWidth: 32,
-                          "& .MuiChip-label": { px: 1 },
-                        }}
-                      />
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      {user?.role === "ADMIN" ? (
+                        <Tooltip title="Click to change clearance">
+                          <Chip
+                            label={
+                              CLEARANCE_SHORT[doc.clearance_level] ??
+                              `L${doc.clearance_level}`
+                            }
+                            size="small"
+                            clickable
+                            onClick={() => {
+                              setClearanceTarget(doc);
+                              setNewClearance(doc.clearance_level);
+                            }}
+                            sx={{
+                              bgcolor: CLEARANCE_COLORS[doc.clearance_level] ?? "#8b949e",
+                              color: "#fff",
+                              fontWeight: 700,
+                              fontSize: "0.6875rem",
+                              minWidth: 32,
+                              "& .MuiChip-label": { px: 1 },
+                              "&:hover": { opacity: 0.85 },
+                            }}
+                          />
+                        </Tooltip>
+                      ) : (
+                        <Chip
+                          label={
+                            CLEARANCE_SHORT[doc.clearance_level] ??
+                            `L${doc.clearance_level}`
+                          }
+                          size="small"
+                          sx={{
+                            bgcolor: CLEARANCE_COLORS[doc.clearance_level] ?? "#8b949e",
+                            color: "#fff",
+                            fontWeight: 700,
+                            fontSize: "0.6875rem",
+                            minWidth: 32,
+                            "& .MuiChip-label": { px: 1 },
+                          }}
+                        />
+                      )}
                     </TableCell>
                     <TableCell>
                       <SicsStatusChip
@@ -888,6 +950,83 @@ export default function DocumentManager() {
             sx={{ minWidth: 96 }}
           >
             {deleting ? "Deleting\u2026" : "Delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Clearance Change Dialog ──────────────────────────────── */}
+      <Dialog
+        open={Boolean(clearanceTarget)}
+        onClose={() => !clearanceLoading && setClearanceTarget(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Change Clearance Level</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            Change clearance for{" "}
+            <Box
+              component="span"
+              sx={{ fontWeight: 600, color: "text.primary" }}
+            >
+              {clearanceTarget?.filename}
+            </Box>
+          </DialogContentText>
+
+          {clearanceTarget && newClearance < clearanceTarget.clearance_level && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              <Typography variant="body2" fontWeight={600}>
+                Downgrading clearance
+              </Typography>
+              <Typography variant="caption">
+                This will make the document accessible to users with lower clearance levels.
+                This action is logged for audit purposes.
+              </Typography>
+            </Alert>
+          )}
+
+          <FormControl fullWidth size="small">
+            <InputLabel id="clearance-select-label">Clearance Level</InputLabel>
+            <Select
+              labelId="clearance-select-label"
+              value={newClearance}
+              label="Clearance Level"
+              onChange={(e) => setNewClearance(Number(e.target.value))}
+            >
+              {[
+                { value: 1, label: "L1 — Public" },
+                { value: 2, label: "L2 — Internal" },
+                { value: 3, label: "L3 — Confidential" },
+                { value: 4, label: "L4 — Secret" },
+              ]
+                .filter((opt) => opt.value <= (user?.clearance_level ?? 1))
+                .map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
+            </Select>
+          </FormControl>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
+          <Button
+            onClick={() => setClearanceTarget(null)}
+            disabled={clearanceLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleClearanceChange}
+            disabled={clearanceLoading || !clearanceTarget || newClearance === clearanceTarget.clearance_level}
+            startIcon={
+              clearanceLoading ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
+            sx={{ minWidth: 96 }}
+          >
+            {clearanceLoading ? "Updating\u2026" : "Update"}
           </Button>
         </DialogActions>
       </Dialog>

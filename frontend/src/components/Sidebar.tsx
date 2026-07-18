@@ -73,7 +73,7 @@ export const Sidebar = ({
   const navItems = [
     ...(!isAdmin
       ? [{ label: "Dashboard", path: "/dashboard", icon: <DashboardIcon /> }]
-      : []
+      : [{ label: "Dashboard", path: "/admin", icon: <DashboardIcon /> }]
     ),
     { label: "RAG Chat", path: "/rag", icon: <SmartToyIcon /> },
     { label: "Query History", path: "/query-history", icon: <HistoryIcon /> },
@@ -84,9 +84,9 @@ export const Sidebar = ({
     { label: "Submit Feedback", path: "/feedback/submit", icon: <RateReviewIcon /> },
   ];
 
-  if (isManager) {
+  if (isManager && !isAdmin) {
     navItems.push({
-      label: isAdmin ? "Dashboard" : "Admin Dashboard",
+      label: "Admin Dashboard",
       path: "/admin",
       icon: <SettingsIcon />,
     });

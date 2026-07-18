@@ -36,8 +36,8 @@ interface FeedbackDetails {
 }
 
 interface AuditEntry {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   action: string;
   resource_type: string;
   resource_id: string;
@@ -276,7 +276,7 @@ export default function FeedbackViewer() {
       const response = await api.get("/admin/audit/logs", {
         params: { action: "FEEDBACK", limit: 50 },
       });
-      setEntries(Array.isArray(response.data) ? response.data : []);
+      setEntries(Array.isArray(response.data?.logs) ? response.data.logs : []);
     } catch (err) {
       console.error("Failed to fetch feedback entries:", err);
       setError(true);
@@ -303,7 +303,6 @@ export default function FeedbackViewer() {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Feedback Viewer"
-        subtitle="User-submitted feedback and RLHF ratings"
         icon={<FeedbackIcon />}
       />
 

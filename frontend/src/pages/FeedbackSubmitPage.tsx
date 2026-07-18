@@ -32,6 +32,7 @@ export default function FeedbackSubmitPage() {
     setSubmitting(true);
     try {
       await api.post("/admin/audit/logs", {
+        user_id: user?.id,
         action: "FEEDBACK",
         resource_type: "USER_FEEDBACK",
         changes: {
@@ -54,7 +55,6 @@ export default function FeedbackSubmitPage() {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Submit Feedback"
-        subtitle="Help us improve SICS with your feedback"
         icon={<FeedbackIcon />}
       />
 

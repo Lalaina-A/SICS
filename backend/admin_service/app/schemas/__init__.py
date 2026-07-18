@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 class AuditLogRequest(BaseModel):
     """Request to log an audit event"""
+    user_id: Optional[str] = None
     action: str
     resource_type: str
     resource_id: Optional[str] = None

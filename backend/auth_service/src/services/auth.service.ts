@@ -429,6 +429,34 @@ class AuthService {
     return { message: '2FA disabled successfully' };
   }
 
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ message: string }> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    const isValid = await compare(currentPassword, user.password_hash);
+    if (!isValid) {
+      throw new Error('Current password is incorrect');
+    }
+
+    const isSame = await compare(newPassword, user.password_hash);
+    if (isSame) {
+      throw new Error('New password must be different from current password');
+    }
+
+    const hashed = await hash(newPassword, 12);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password_hash: hashed },
+    });
+
+    return { message: 'Password changed successfully' };
+  }
+
   async storeRefreshToken(userId: string, token: string): Promise<void> {
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY * 1000);

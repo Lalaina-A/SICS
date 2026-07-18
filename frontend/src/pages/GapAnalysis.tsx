@@ -106,7 +106,6 @@ const GapAnalysis = () => {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Gap Analysis"
-        subtitle="Knowledge gaps detected in your document collection"
         icon={<AnalyticsIcon />}
         action={
           <FormControl size="small" sx={{ minWidth: 140 }}>

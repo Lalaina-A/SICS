@@ -127,6 +127,7 @@ services:
       ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
       ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
       FIRST_ADMIN_EMAIL: ${FIRST_ADMIN_EMAIL:-}
+      ADMIN_SERVICE_URL: http://admin-service:8002
       PORT: 3001
     volumes:
       - ./backend/auth_service/src:/app/src

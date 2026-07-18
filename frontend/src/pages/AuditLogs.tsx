@@ -15,7 +15,7 @@ import {
   Paper,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import SecurityIcon from "@mui/icons-material/Security";
 import api from "../api/client";
 import {
@@ -42,6 +42,7 @@ export default function AuditLogs() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [total, setTotal] = useState(0);
 
   const [actionInput, setActionInput] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -59,46 +60,47 @@ export default function AuditLogs() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
 
-  useEffect(() => {
-    fetchLogs(days, debouncedAction, statusFilter);
-  }, [days, debouncedAction, statusFilter]);
-
-  const fetchLogs = async (
+  const fetchLogs = useCallback(async (
     selectedDays: number,
     action: string,
-    status: string,
+    skip: number,
+    limit: number,
   ) => {
     setLoading(true);
     setError(false);
-    setPage(0);
     try {
       const params: Record<string, string | number> = {
-        limit: 100,
+        limit,
+        skip,
         days: selectedDays,
       };
       if (action) params.action = action;
-      if (status) params.status = status;
+      if (statusFilter) params.status = statusFilter;
       const response = await api.get("/admin/audit/logs", { params });
-      setLogs(Array.isArray(response.data) ? response.data : []);
+      setLogs(Array.isArray(response.data.logs) ? response.data.logs : []);
+      setTotal(response.data.total ?? 0);
     } catch (err) {
       console.error("Failed to fetch audit logs:", err);
       setError(true);
       setLogs([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
-  const paginatedLogs = logs.slice(
-    page * rowsPerPage,
-    page * rowsPerPage + rowsPerPage,
-  );
+  useEffect(() => {
+    setPage(0);
+  }, [days, debouncedAction, statusFilter]);
+
+  useEffect(() => {
+    fetchLogs(days, debouncedAction, page * rowsPerPage, rowsPerPage);
+  }, [days, debouncedAction, page, rowsPerPage, fetchLogs]);
 
   return (
     <SicsPageContainer maxWidth="xl">
       <SicsSectionHeader
         title="Audit Logs"
-        subtitle="Cross-service activity and security audit trail"
         icon={<SecurityIcon />}
       />
 
@@ -145,7 +147,7 @@ export default function AuditLogs() {
         </FormControl>
         {!loading && (
           <Typography variant="body2" color="text.secondary" sx={{ ml: "auto" }}>
-            {logs.length} result{logs.length !== 1 ? "s" : ""}
+            {total} result{total !== 1 ? "s" : ""}
           </Typography>
         )}
       </Paper>
@@ -178,7 +180,7 @@ export default function AuditLogs() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {paginatedLogs.map((log) => (
+                {logs.map((log) => (
                   <TableRow key={log.id} hover>
                     <TableCell
                       sx={{
@@ -215,7 +217,7 @@ export default function AuditLogs() {
           <TablePagination
             rowsPerPageOptions={[10, 25, 50]}
             component="div"
-            count={logs.length}
+            count={total}
             rowsPerPage={rowsPerPage}
             page={page}
             onPageChange={(_, newPage) => setPage(newPage)}

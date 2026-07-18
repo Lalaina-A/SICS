@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import authService from "../services/auth.service";
 import prisma, { Role } from "../prisma";
 import { ApiResponse, AuthResponse, UserDTO } from "../types";
+import { emitAuditLog } from "../utils/audit";
 
 function normalizeAvatarUrl(
   avatarUrl: string | null | undefined,
@@ -49,6 +50,15 @@ class AuthController {
       const { username, email, password } = req.body;
       const result = await authService.register({ username, email, password });
 
+      emitAuditLog({
+        user_id: result.user.id,
+        action: "REGISTER",
+        resource_type: "USER",
+        resource_id: result.user.id,
+        changes: { email, username },
+        reason: `User registered: ${email}`,
+      });
+
       // Set refresh token in HTTP-only cookie
       if (result.refreshToken) {
         res.cookie("refreshToken", result.refreshToken, {
@@ -68,6 +78,13 @@ class AuthController {
         message: "User registered successfully. Please verify your email.",
       });
     } catch (error: any) {
+      const { email } = req.body || {};
+      emitAuditLog({
+        action: "REGISTER_FAILED",
+        resource_type: "USER",
+        changes: { email, error: error.message },
+        reason: `Registration failed: ${error.message}`,
+      });
       res.status(400).json({
         success: false,
         message: error.message || "Registration failed",
@@ -127,6 +144,15 @@ class AuthController {
           manager_id,
           hired_at,
         },
+      });
+
+      emitAuditLog({
+        user_id: admin.id,
+        action: "ADMIN_USER_CREATE",
+        resource_type: "USER",
+        resource_id: result.user.id,
+        changes: { email, role: result.user.role },
+        reason: `Created user ${result.user.email} with role ${result.user.role}`,
       });
 
       await prisma.auditLog.create({
@@ -209,6 +235,15 @@ class AuthController {
         });
       }
 
+      emitAuditLog({
+        user_id: result.user.id,
+        action: "LOGIN",
+        resource_type: "USER",
+        resource_id: result.user.id,
+        changes: { email },
+        reason: `Login successful for ${email}`,
+      });
+
       res.status(200).json({
         success: true,
         data: {
@@ -226,6 +261,13 @@ class AuthController {
       ) {
         statusCode = 422;
       }
+
+      emitAuditLog({
+        action: "LOGIN_FAILED",
+        resource_type: "USER",
+        changes: { email: (req.body as any)?.email, error: error.message },
+        reason: `Login failed: ${error.message}`,
+      });
 
       res.status(statusCode).json({
         success: false,
@@ -272,6 +314,14 @@ class AuthController {
         });
       }
 
+      emitAuditLog({
+        user_id: user.id,
+        action: "LOGIN_2FA",
+        resource_type: "USER",
+        resource_id: user.id,
+        reason: `2FA verified for ${user.email}`,
+      });
+
       res.status(200).json({
         success: true,
         data: {
@@ -281,6 +331,13 @@ class AuthController {
         message: "2FA verification successful",
       });
     } catch (error: any) {
+      emitAuditLog({
+        user_id: (req.user as UserDTO | undefined)?.id,
+        action: "LOGIN_2FA_FAILED",
+        resource_type: "USER",
+        changes: { error: error.message },
+        reason: `2FA verification failed: ${error.message}`,
+      });
       res.status(401).json({
         success: false,
         message: error.message || "2FA verification failed",
@@ -303,6 +360,14 @@ class AuthController {
       }
 
       const result = await authService.setup2FA(user.id);
+
+      emitAuditLog({
+        user_id: user.id,
+        action: "TWO_FACTOR_SETUP",
+        resource_type: "USER",
+        resource_id: user.id,
+        reason: `2FA setup initiated by ${user.email}`,
+      });
 
       res.status(200).json({
         success: true,
@@ -376,6 +441,14 @@ class AuthController {
 
       const result = await authService.disable2FA(user.id, password);
 
+      emitAuditLog({
+        user_id: user.id,
+        action: "TWO_FACTOR_DISABLE",
+        resource_type: "USER",
+        resource_id: user.id,
+        reason: `2FA disabled for ${user.email}`,
+      });
+
       res.status(200).json({
         success: true,
         message: result.message,
@@ -385,6 +458,53 @@ class AuthController {
         success: false,
         message: error.message || "Failed to disable 2FA",
       });
+    }
+  }
+
+  async changePassword(req: Request, res: Response<ApiResponse>): Promise<void> {
+    try {
+      const user = req.user as UserDTO | undefined;
+      if (!user) {
+        res.status(401).json({ success: false, message: "User not authenticated" });
+        return;
+      }
+
+      const { currentPassword, newPassword } = req.body;
+      if (!currentPassword || !newPassword) {
+        res.status(400).json({ success: false, message: "Current and new password are required" });
+        return;
+      }
+
+      if (newPassword.length < 8 || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/.test(newPassword)) {
+        res.status(400).json({
+          success: false,
+          message: "Password must be at least 8 characters with uppercase, lowercase, numbers, and special characters",
+        });
+        return;
+      }
+
+      const result = await authService.changePassword(user.id, currentPassword, newPassword);
+
+      emitAuditLog({
+        user_id: user.id,
+        action: "PASSWORD_CHANGE",
+        resource_type: "USER",
+        resource_id: user.id,
+        reason: `Password changed for ${user.email}`,
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          user_id: user.id,
+          action: "PASSWORD_CHANGE",
+          status: "SUCCESS",
+          reason: `Password changed for ${user.email}`,
+        },
+      });
+
+      res.status(200).json({ success: true, message: result.message });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message || "Failed to change password" });
     }
   }
 
@@ -454,6 +574,14 @@ class AuthController {
       }
 
       await authService.logout(user.id);
+
+      emitAuditLog({
+        user_id: user.id,
+        action: "LOGOUT",
+        resource_type: "USER",
+        resource_id: user.id,
+        reason: `User logged out: ${user.email}`,
+      });
 
       res.clearCookie("refreshToken", {
         httpOnly: true,
@@ -890,6 +1018,15 @@ class AuthController {
         },
       });
 
+      emitAuditLog({
+        user_id: admin.id,
+        action: "ADMIN_ROLE_UPDATE",
+        resource_type: "USER",
+        resource_id: target.id,
+        changes: { old_role: target.role, new_role: rawRole, clearance_level: clearanceLevel },
+        reason: `Set role ${rawRole} for user ${target.email}`,
+      });
+
       await prisma.auditLog.create({
         data: {
           user_id: admin.id,
@@ -961,6 +1098,15 @@ class AuthController {
       }
 
       await prisma.user.delete({ where: { id: userId } });
+
+      emitAuditLog({
+        user_id: admin.id,
+        action: "ADMIN_USER_DELETE",
+        resource_type: "USER",
+        resource_id: target.id,
+        changes: { email: target.email, username: target.username },
+        reason: `Deleted user ${target.email}`,
+      });
 
       await prisma.auditLog.create({
         data: {
@@ -1078,6 +1224,15 @@ class AuthController {
         }
       }
 
+      emitAuditLog({
+        user_id: admin.id,
+        action: "ADMIN_USER_UPDATE",
+        resource_type: "USER",
+        resource_id: target.id,
+        changes: userData,
+        reason: `Updated user ${target.email}`,
+      });
+
       await prisma.auditLog.create({
         data: {
           user_id: admin.id,
@@ -1147,6 +1302,15 @@ class AuthController {
         include: { employee_profile: true },
       });
 
+      emitAuditLog({
+        user_id: admin.id,
+        action: newActiveState ? "ADMIN_USER_ACTIVATE" : "ADMIN_USER_DEACTIVATE",
+        resource_type: "USER",
+        resource_id: target.id,
+        changes: { is_active: newActiveState },
+        reason: `${newActiveState ? "Activated" : "Deactivated"} user ${target.email}`,
+      });
+
       await prisma.auditLog.create({
         data: {
           user_id: admin.id,
@@ -1203,6 +1367,14 @@ class AuthController {
       await prisma.user.update({
         where: { id: userId },
         data: { password_hash: hashedPassword },
+      });
+
+      emitAuditLog({
+        user_id: admin.id,
+        action: "ADMIN_PASSWORD_RESET",
+        resource_type: "USER",
+        resource_id: target.id,
+        reason: `Reset password for user ${target.email}`,
       });
 
       await prisma.auditLog.create({

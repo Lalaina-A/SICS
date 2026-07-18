@@ -17,11 +17,10 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   Chip,
-  LinearProgress,
   Skeleton,
 } from "@mui/material";
-import ChatIcon from "@mui/icons-material/Chat";
 import InsightsIcon from "@mui/icons-material/Insights";
 import ArticleIcon from "@mui/icons-material/Article";
 import PeopleIcon from "@mui/icons-material/People";
@@ -179,6 +178,9 @@ export default function AdminDashboard() {
   const [loadingOverview, setLoadingOverview] = useState(true);
 
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditRowsPerPage, setAuditRowsPerPage] = useState(10);
   const [gapAnalysis, setGapAnalysis] = useState<GapAnalysis | null>(null);
   const [performance, setPerformance] = useState<PerformanceData | null>(null);
   const [loadingTab, setLoadingTab] = useState(false);
@@ -207,8 +209,11 @@ export default function AdminDashboard() {
       setLoadingTab(true);
       try {
         if (tabValue === 0) {
-          const res = await api.get("/admin/audit/logs?limit=10");
-          setAuditLogs(res.data || []);
+          const res = await api.get("/admin/audit/logs", {
+            params: { limit: auditRowsPerPage, skip: auditPage * auditRowsPerPage, days: 30 },
+          });
+          setAuditLogs(res.data?.logs || []);
+          setAuditTotal(res.data?.total ?? 0);
         } else if (tabValue === 1) {
           const res = await api.get("/admin/dashboard/gap-analysis?days=30");
           setGapAnalysis(res.data || null);
@@ -223,7 +228,7 @@ export default function AdminDashboard() {
       }
     };
     fetchTabData();
-  }, [tabValue]);
+  }, [tabValue, auditPage, auditRowsPerPage]);
 
   const totalGaps =
     (overview?.today?.gaps_detected ?? 0);
@@ -238,7 +243,6 @@ export default function AdminDashboard() {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Dashboard"
-        subtitle="System administration and activity overview"
       />
 
       {/* Stat cards */}
@@ -315,7 +319,8 @@ export default function AdminDashboard() {
                 <SicsLoadingState />
               ) : tabValue === 0 ? (
                 auditLogs.length > 0 ? (
-                  <TableContainer>
+                  <Box>
+                    <TableContainer>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
@@ -357,6 +362,19 @@ export default function AdminDashboard() {
                       </TableBody>
                     </Table>
                   </TableContainer>
+                  <TablePagination
+                    rowsPerPageOptions={[5, 10, 25]}
+                    component="div"
+                    count={auditTotal}
+                    rowsPerPage={auditRowsPerPage}
+                    page={auditPage}
+                    onPageChange={(_, newPage) => setAuditPage(newPage)}
+                    onRowsPerPageChange={(e) => {
+                      setAuditRowsPerPage(parseInt(e.target.value, 10));
+                      setAuditPage(0);
+                    }}
+                  />
+                  </Box>
                 ) : (
                   <EmptyState
                     icon={<ArticleIcon />}
