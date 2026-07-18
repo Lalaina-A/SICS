@@ -5,11 +5,9 @@ import {
   Paper,
   TextField,
   Button,
-  Rating,
   CircularProgress,
 } from "@mui/material";
 import FeedbackIcon from "@mui/icons-material/Feedback";
-import StarIcon from "@mui/icons-material/Star";
 import { useAuthStore } from "../store/authStore";
 import { useNotificationStore } from "../store/notificationStore";
 import api from "../api/client";
@@ -21,14 +19,13 @@ import {
 export default function FeedbackSubmitPage() {
   const { user } = useAuthStore();
   const { notify, notifyError } = useNotificationStore();
-  const [rating, setRating] = useState<number | null>(0);
   const [query, setQuery] = useState("");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!rating || rating === 0) {
-      notify("Please select a rating", "warning");
+    if (!comment.trim()) {
+      notify("Please enter your feedback", "warning");
       return;
     }
 
@@ -38,14 +35,12 @@ export default function FeedbackSubmitPage() {
         action: "FEEDBACK",
         resource_type: "USER_FEEDBACK",
         changes: {
-          rating,
-          comment: comment.trim() || undefined,
+          comment: comment.trim(),
           query: query.trim() || undefined,
         },
         reason: `Feedback from user ${user?.username || user?.id}`,
       });
       notify("Thank you! Your feedback has been submitted.", "success");
-      setRating(0);
       setQuery("");
       setComment("");
     } catch (err) {
@@ -59,7 +54,7 @@ export default function FeedbackSubmitPage() {
     <SicsPageContainer>
       <SicsSectionHeader
         title="Submit Feedback"
-        subtitle="Help us improve SICS with your feedback and ratings"
+        subtitle="Help us improve SICS with your feedback"
         icon={<FeedbackIcon />}
       />
 
@@ -72,25 +67,6 @@ export default function FeedbackSubmitPage() {
           gap: 3,
         }}
       >
-        <Box>
-          <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
-            Rate your experience
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Rating
-              value={rating}
-              onChange={(_, newValue) => setRating(newValue)}
-              size="large"
-              emptyIcon={<StarIcon fontSize="inherit" sx={{ opacity: 0.3 }} />}
-            />
-            {rating != null && rating > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {rating}/5
-              </Typography>
-            )}
-          </Box>
-        </Box>
-
         <TextField
           fullWidth
           label="Related query (optional)"
@@ -109,13 +85,14 @@ export default function FeedbackSubmitPage() {
           onChange={(e) => setComment(e.target.value)}
           multiline
           rows={5}
+          autoFocus
         />
 
         <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={submitting || !rating || rating === 0}
+            disabled={submitting || !comment.trim()}
             startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <FeedbackIcon />}
             sx={{ minWidth: 160 }}
           >

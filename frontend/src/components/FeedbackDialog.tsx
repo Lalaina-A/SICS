@@ -8,11 +8,9 @@ import {
   TextField,
   Box,
   Typography,
-  Rating,
   CircularProgress,
 } from "@mui/material";
 import FeedbackIcon from "@mui/icons-material/Feedback";
-import StarIcon from "@mui/icons-material/Star";
 import { useAuthStore } from "../store/authStore";
 import { useNotificationStore } from "../store/notificationStore";
 import api from "../api/client";
@@ -30,13 +28,12 @@ export default function FeedbackDialog({
 }: FeedbackDialogProps) {
   const { user } = useAuthStore();
   const { notify, notifyError } = useNotificationStore();
-  const [rating, setRating] = useState<number | null>(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!rating || rating === 0) {
-      notify("Please select a rating", "warning");
+    if (!comment.trim()) {
+      notify("Please enter your feedback", "warning");
       return;
     }
 
@@ -46,8 +43,7 @@ export default function FeedbackDialog({
         action: "FEEDBACK",
         resource_type: "USER_FEEDBACK",
         changes: {
-          rating,
-          comment: comment.trim() || undefined,
+          comment: comment.trim(),
           query: query || undefined,
         },
         reason: `Feedback from user ${user?.username || user?.id}`,
@@ -62,7 +58,6 @@ export default function FeedbackDialog({
   };
 
   const handleClose = () => {
-    setRating(0);
     setComment("");
     onClose();
   };
@@ -75,25 +70,6 @@ export default function FeedbackDialog({
       </DialogTitle>
 
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 3, pt: "12px !important" }}>
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            How would you rate your experience?
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Rating
-              value={rating}
-              onChange={(_, newValue) => setRating(newValue)}
-              size="large"
-              emptyIcon={<StarIcon fontSize="inherit" sx={{ opacity: 0.3 }} />}
-            />
-            {rating != null && rating > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {rating}/5
-              </Typography>
-            )}
-          </Box>
-        </Box>
-
         <TextField
           fullWidth
           multiline
@@ -102,6 +78,7 @@ export default function FeedbackDialog({
           placeholder="Tell us what you think about SICS..."
           value={comment}
           onChange={(e) => setComment(e.target.value)}
+          autoFocus
         />
 
         {query && (
@@ -131,7 +108,7 @@ export default function FeedbackDialog({
         <Button
           variant="contained"
           onClick={handleSubmit}
-          disabled={submitting || !rating || rating === 0}
+          disabled={submitting || !comment.trim()}
           startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
           {submitting ? "Submitting..." : "Submit"}

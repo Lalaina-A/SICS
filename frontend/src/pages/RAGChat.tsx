@@ -45,6 +45,7 @@ interface Message {
   sources?: Array<{ chunk_id?: string; filename: string; score?: number; content?: string }>;
   confidence?: number;
   query?: string;
+  loadingStep?: string;
 }
 
 interface ChatSession {
@@ -86,8 +87,6 @@ const RAGChat = () => {
       setSessions(loadedSessions);
       const lastSession = loadedSessions.reduce((a, b) => (a.updatedAt > b.updatedAt ? a : b));
       setCurrentSessionId(lastSession.id);
-    } else {
-      createNewSession();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -125,9 +124,9 @@ const RAGChat = () => {
 
   useEffect(() => {
     if (sessionsLoadedRef.current && sessions.length === 0 && user?.id) {
-      createNewSession();
+      setCurrentSessionId(null);
     }
-  }, [sessions.length, user?.id, createNewSession]);
+  }, [sessions.length, user?.id]);
 
   const messages = useMemo(() => {
     return sessions.find((s) => s.id === currentSessionId)?.messages || [];
@@ -211,7 +210,7 @@ const RAGChat = () => {
     setMessages((prev) => [
       ...prev,
       { role: "user", content: query },
-      { role: "assistant", content: "", streaming: true, query },
+      { role: "assistant", content: "", streaming: true, query, loadingStep: "Searching documents..." },
     ]);
     setInputValue("");
     setLoading(true);
@@ -265,7 +264,16 @@ const RAGChat = () => {
                 const next = [...prev];
                 const last = next[next.length - 1];
                 if (last?.role === "assistant" && last.streaming) {
-                  next[next.length - 1] = { ...last, sources: event.data };
+                  const sources = event.data as Array<{ filename: string }>;
+                  const docNames = [...new Set(sources.map((s) => s.filename))];
+                  const label = docNames.length <= 2
+                    ? docNames.join(" & ")
+                    : `${docNames[0]} + ${docNames.length - 1} more`;
+                  next[next.length - 1] = {
+                    ...last,
+                    sources,
+                    loadingStep: `Found ${sources.length} source${sources.length > 1 ? "s" : ""} on ${label}`,
+                  };
                 }
                 return next;
               });
@@ -278,6 +286,7 @@ const RAGChat = () => {
                   next[next.length - 1] = {
                     ...last,
                     content: last.content + chunk,
+                    loadingStep: undefined,
                   };
                 }
                 return next;
@@ -756,7 +765,7 @@ const RAGChat = () => {
                           />
                         ))}
                         <Typography variant="caption" color="text.secondary" sx={{ ml: 0.75, fontStyle: "italic" }}>
-                          Thinking…
+                          {msg.loadingStep || "Thinking…"}
                         </Typography>
                       </Box>
                     )}

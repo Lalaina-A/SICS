@@ -96,6 +96,20 @@ function getStatusVariant(status: Document["status"]): "warning" | "success" | "
   return map[status];
 }
 
+const EXTENSION_COLORS: Record<string, string> = {
+  pdf: "#dc2626",
+  docx: "#2563eb",
+  doc: "#2563eb",
+  xlsx: "#16a34a",
+  xls: "#16a34a",
+  txt: "#6b7280",
+};
+
+function getExt(filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  return ext;
+}
+
 const PHASE_LABELS: Record<string, string> = {
   extracting: "Extracting text",
   chunking: "Splitting into chunks",
@@ -548,20 +562,29 @@ export default function DocumentManager() {
                     onClick={() => handleViewDocument(doc)}
                   >
                     <TableCell sx={{ maxWidth: 320 }}>
-                      <Typography
-                        variant="body2"
-                        fontWeight={600}
-                        sx={{ wordBreak: "break-all", lineHeight: 1.3 }}
-                      >
-                        {doc.filename}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ fontFamily: "monospace" }}
-                      >
-                        {doc.content_type}
-                      </Typography>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <Chip
+                          label={getExt(doc.filename).toUpperCase()}
+                          size="small"
+                          sx={{
+                            height: 22,
+                            fontSize: "0.65rem",
+                            fontWeight: 700,
+                            bgcolor: EXTENSION_COLORS[getExt(doc.filename)] ?? "#6b7280",
+                            color: "#fff",
+                            "& .MuiChip-label": { px: 0.75 },
+                            minWidth: 42,
+                          }}
+                        />
+                        <Typography
+                          variant="body2"
+                          fontWeight={600}
+                          noWrap
+                          sx={{ lineHeight: 1.3 }}
+                        >
+                          {doc.filename}
+                        </Typography>
+                      </Box>
                       {doc.error_message && doc.status === "failed" && (
                         <Typography
                           variant="caption"
@@ -676,9 +699,23 @@ export default function DocumentManager() {
                 <Typography variant="h6" fontWeight={700} noWrap>
                   {detailDoc.filename}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {detailDoc.content_type} &middot; {formatFileSize(detailDoc.file_size)}
-                </Typography>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.25 }}>
+                  <Chip
+                    label={getExt(detailDoc.filename).toUpperCase()}
+                    size="small"
+                    sx={{
+                      height: 18,
+                      fontSize: "0.6rem",
+                      fontWeight: 700,
+                      bgcolor: EXTENSION_COLORS[getExt(detailDoc.filename)] ?? "#6b7280",
+                      color: "#fff",
+                      "& .MuiChip-label": { px: 0.5 },
+                    }}
+                  />
+                  <Typography variant="caption" color="text.secondary">
+                    {formatFileSize(detailDoc.file_size)}
+                  </Typography>
+                </Box>
               </Box>
               <SicsStatusChip
                 variant={getStatusVariant(detailDoc.status)}
