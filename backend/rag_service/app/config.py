@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     MIN_CONTEXT_SIMILARITY: float = float(os.getenv("MIN_CONTEXT_SIMILARITY", 0.35))
     MAX_CONTEXT_CHUNKS: int = int(os.getenv("MAX_CONTEXT_CHUNKS", 5))
     GENERATION_TEMPERATURE: float = float(os.getenv("GENERATION_TEMPERATURE", 0.3))
-    GENERATION_MAX_TOKENS: int = int(os.getenv("GENERATION_MAX_TOKENS", 2048))
+    GENERATION_MAX_TOKENS: int = int(os.getenv("GENERATION_MAX_TOKENS", 8192))
 
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")

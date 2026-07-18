@@ -85,6 +85,12 @@ class RAGService:
             answer = response.text
             confidence = self._calculate_confidence(context_chunks)
 
+            # Detect truncation
+            if response.candidates and response.candidates[0].finish_reason:
+                finish = response.candidates[0].finish_reason
+                if finish != 1:  # 1 = STOP, anything else is truncated/error
+                    logger.warning(f"Generation truncated (finish_reason={finish}), tokens used: {getattr(response, 'usage_metadata', None)}")
+
             logger.info(f"Generated answer for query: {query[:50]}...")
             return answer, confidence
 
