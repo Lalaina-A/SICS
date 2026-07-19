@@ -707,7 +707,7 @@ const RAGChat = () => {
                 >
                   <Card
                     sx={{
-                      p: 2,
+                      p: 2.5,
                       maxWidth: "70%",
                       backgroundColor:
                         msg.role === "user"
@@ -802,20 +802,6 @@ const RAGChat = () => {
                       </Typography>
                     )}
 
-                    {/* Source chips */}
-                    {sourceChips && (
-                      <Box
-                        sx={{
-                          mt: 1,
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: 0.5,
-                        }}
-                      >
-                        {sourceChips}
-                      </Box>
-                    )}
-
                     {/* Share button — appears on hover for completed assistant messages */}
                     {isCompleted && (
                       <Tooltip title="Share to Channel" placement="top">
@@ -824,8 +810,8 @@ const RAGChat = () => {
                           onClick={() => handleShareClick(msg)}
                           sx={{
                             position: "absolute",
-                            top: 6,
-                            right: 6,
+                            top: 8,
+                            right: 8,
                             opacity: isHovered ? 1 : 0,
                             transition: "opacity 0.2s ease",
                             color: theme.palette.text.secondary,
@@ -844,6 +830,21 @@ const RAGChat = () => {
                       </Tooltip>
                     )}
                   </Card>
+
+                  {/* Source chips — outside the bubble for clarity */}
+                  {sourceChips && (
+                    <Box
+                      sx={{
+                        mt: 0.75,
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 0.5,
+                        maxWidth: "70%",
+                      }}
+                    >
+                      {sourceChips}
+                    </Box>
+                  )}
                 </Box>
               );
             })

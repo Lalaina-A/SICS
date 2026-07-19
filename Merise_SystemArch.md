@@ -1239,6 +1239,7 @@ flowchart TB
 | Frontend | Admin Service | JWT Bearer (access token) | `Authorization: Bearer <jwt>` |
 | Admin Service | RAG Service | JWT Bearer (access token) | `Authorization: Bearer <jwt>` |
 | Admin Service | Social Service | Token interne fixe | `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>` |
+| Auth Service | Admin Service | Token interne fixe | `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>` |
 | Nginx | Tous les services | Proxy pass (pas d'auth ajoutée) | Proxy headers (X-Real-IP, X-Forwarded-For) |
 
 ### 4.4 Matrice des Bases de Données
@@ -1721,3 +1722,56 @@ Les schemas Joi valident :
 | Le score de confiance détermine la détection de gap | `confidence < 0.3` OU aucun document trouvé → `is_gap = true` | `rag.py` → `detect_gap()` |
 | Les sessions WebSocket gèrent les connexions multiples | Map<userId, Set<socketId>> : premier socket → online, dernier socket supprimé → offline | `chat.gateway.ts` |
 | Le throttle NestJS limite les requêtes REST globales | TTL 60s, limite 300 requêtes par fenêtre | `app.module.ts` → `ThrottlerModule` |
+| Un utilisateur peut changer son mot de passe (authenticated) | Vérifie le mot de passe actuel, hash le nouveau, met à jour, révoque tous les refresh tokens | `auth.service.ts` → `changePassword()` |
+| Les événements d'audit sont émis de manière centralisée | `emitAuditLog()` envoie tous les événements (LOGIN, LOGOUT, REGISTER, 2FA, PASSWORD_CHANGE, ADMIN_*) vers admin-service via HTTP POST | `auth_service/src/utils/audit.ts` |
+| L'émission d'audit est fire-and-forget | Les erreurs HTTP vers admin-service sont loggées mais ne bloquent pas la requête utilisateur | `auth_service/src/utils/audit.ts` → `emitAuditLog()` |
+
+### 5.6 Flux d'Audit Centralisé (Auth → Admin)
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│                 FLUX D'AUDIT CENTRALISÉ — SICS                           │
+└──────────────────────────────────────────────────────────────────────────┘
+
+TOUTES les actions de sécurité dans auth-service déclenchent un appel
+HTTP POST vers admin-service via emitAuditLog().
+
+SOURCE : auth_service/src/utils/audit.ts
+CIBLE  : admin-service POST /api/admin/audit/logs
+
+Auth Header : Authorization: Bearer <INTERNAL_SERVICE_TOKEN>
+
+PAYLOAD (AuditPayload) :
+  user_id      : UUID de l'utilisateur concerné
+  action       : string (LOGIN, LOGOUT, REGISTER, 2FA_*, PASSWORD_CHANGE, ADMIN_*)
+  resource_type: string (Auth, User, 2FA)
+  status       : SUCCESS | FAILURE
+  resource_id  : UUID optionnel de la ressource concernée
+  reason       : texte optionnel
+  changes      : JSON optionnel (avant/après)
+
+POINTS D'ÉMISSION (auth.controller.ts) :
+  register()           → action=REGISTER, resource_type=Auth
+  login()              → action=LOGIN, resource_type=Auth
+  verify2FA()          → action=LOGIN (via 2FA), resource_type=Auth
+  setup2FA()           → action=2FA_SETUP, resource_type=2FA
+  confirm2FA()         → action=2FA_CONFIRM, resource_type=2FA
+  disable2FA()         → action=2FA_DISABLE, resource_type=2FA
+  logout()             → action=LOGOUT, resource_type=Auth
+  changePassword()     → action=PASSWORD_CHANGE, resource_type=Auth
+  createUserByAdmin()  → action=ADMIN_USER_CREATE, resource_type=User
+  updateUserRole()     → action=ADMIN_ROLE_UPDATE, resource_type=User
+  deleteUser()         → action=ADMIN_USER_DELETE, resource_type=User
+  resetPassword()      → action=ADMIN_PASSWORD_RESET, resource_type=User (admin)
+  disable2FA (admin)   → action=ADMIN_2FA_DISABLE, resource_type=2FA
+
+CONSERVATION :
+  Les erreurs HTTP vers admin-service sont CATCHées et LOGGées
+  mais ne BLOQUENT PAS la requête utilisateur (fire-and-forget).
+  → Garantit que l'expérience utilisateur n'est pas dégradée
+    même si le service admin est temporairement indisponible.
+
+STOCKAGE :
+  Tous les événements sont stockés dans la table sics_admin.audit_logs
+  avec des index composites : (user_id, created_at), (action), (resource_type, resource_id)
+```

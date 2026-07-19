@@ -261,7 +261,7 @@ export default function AdminDashboard() {
             title="Knowledge Gaps"
             value={loadingOverview ? "\u2014" : String(totalGaps)}
             icon={<InsightsIcon />}
-            color="#dc2626"
+            color={totalGaps > 0 ? "#dc2626" : "#16a34a"}
             subtitle={totalGaps > 0 ? "Require attention" : "All clear"}
             loading={loadingOverview}
           />

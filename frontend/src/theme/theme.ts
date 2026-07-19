@@ -8,10 +8,10 @@ import { colors, typography, radii, shadows, transitions } from './tokens';
 
 /* ── Theme presets for color scheme switching ───────────────────────────────── */
 export const THEME_PRESETS = [
-  { name: 'Indigo', primary: '#6366f1', darkPrimary: '#818cf8' },
-  { name: 'Blue', primary: '#3b82f6', darkPrimary: '#60a5fa' },
-  { name: 'Emerald', primary: '#10b981', darkPrimary: '#34d399' },
-  { name: 'Rose', primary: '#f43f5e', darkPrimary: '#fb7185' },
+  { name: 'Indigo', primary: '#6366f1', darkPrimary: '#818cf8', light: '#a5b4fc', dark: '#4f46e5' },
+  { name: 'Blue', primary: '#3b82f6', darkPrimary: '#60a5fa', light: '#93c5fd', dark: '#2563eb' },
+  { name: 'Emerald', primary: '#10b981', darkPrimary: '#34d399', light: '#6ee7b7', dark: '#059669' },
+  { name: 'Rose', primary: '#f43f5e', darkPrimary: '#fb7185', light: '#fda4af', dark: '#e11d48' },
 ] as const;
 
 /* ── Shared component overrides ─────────────────────────────────────────────── */
@@ -161,16 +161,16 @@ function getComponentOverrides(mode: 'light' | 'dark'): ThemeOptions['components
       },
     },
 
-    MuiTableRow: {
-      styleOverrides: {
-        root: {
-          transition: transitions.fast,
-          '&:hover': {
-            backgroundColor: isDark ? 'rgba(110, 118, 129, 0.06)' : 'rgba(0, 0, 0, 0.015)',
-          },
-        },
+MuiTableRow: {
+  styleOverrides: {
+    root: {
+      transition: 'background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+      '&:hover': {
+        backgroundColor: isDark ? 'rgba(110, 118, 129, 0.06)' : 'rgba(0, 0, 0, 0.015)',
       },
     },
+  },
+},
 
     MuiTabs: {
       styleOverrides: {
@@ -299,6 +299,8 @@ function getComponentOverrides(mode: 'light' | 'dark'): ThemeOptions['components
 export function buildSicsTheme(
   mode: 'light' | 'dark',
   primaryColor: string,
+  lightColor?: string,
+  darkColor?: string,
 ): ReturnType<typeof createTheme> {
   const isDark = mode === 'dark';
 
@@ -307,8 +309,8 @@ export function buildSicsTheme(
       mode,
       primary: {
         main: primaryColor,
-        light: isDark ? colors.accent.blue[300] : colors.accent.blue[200],
-        dark: isDark ? colors.accent.blue[500] : colors.accent.blue[700],
+        light: lightColor ?? (isDark ? colors.accent.blue[300] : colors.accent.blue[200]),
+        dark: darkColor ?? (isDark ? colors.accent.blue[500] : colors.accent.blue[700]),
         contrastText: colors.white,
       },
       secondary: {

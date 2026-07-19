@@ -109,7 +109,7 @@ export default function EmployeeDirectory() {
         title="Employee Directory"
         action={
           <TextField
-            placeholder="Search employees\u2026"
+            placeholder="Search employees..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             size="small"
@@ -276,6 +276,7 @@ export default function EmployeeDirectory() {
                       e.stopPropagation();
                       navigate(`/profile/${emp.id}`);
                     }}
+                    sx={{ py: 0.75 }}
                   >
                     View Profile
                   </Button>

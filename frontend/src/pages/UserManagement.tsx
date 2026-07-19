@@ -119,16 +119,16 @@ interface SnackbarState {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ROLE_COLORS: Record<string, string> = {
-  ADMIN:   '#d32f2f',
-  MANAGER: '#f57c00',
-  USER:    '#388e3c',
+  ADMIN:   '#dc2626',
+  MANAGER: '#d97706',
+  USER:    '#16a34a',
 };
 
 const CLEARANCE: Record<number, { bg: string; text: string }> = {
-  1: { bg: 'rgba(56,142,60,0.12)',  text: '#388e3c' },
-  2: { bg: 'rgba(21,101,192,0.12)', text: '#1565c0' },
-  3: { bg: 'rgba(230,81,0,0.12)',   text: '#e65100' },
-  4: { bg: 'rgba(198,40,40,0.12)',  text: '#c62828' },
+  1: { bg: 'rgba(22,163,74,0.12)',   text: '#16a34a' },
+  2: { bg: 'rgba(37,99,235,0.12)',   text: '#2563eb' },
+  3: { bg: 'rgba(217,119,6,0.12)',   text: '#d97706' },
+  4: { bg: 'rgba(220,38,38,0.12)',   text: '#dc2626' },
 };
 
 const CLEARANCE_LABELS: Record<number, string> = {
@@ -515,9 +515,10 @@ export default function UserManagement() {
               <TableHead>
                 <TableRow
                   sx={{
-                    bgcolor: theme.palette.mode === 'dark'
-                      ? 'rgba(255,255,255,0.04)'
-                      : '#f5f5f5',
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? 'rgba(255,255,255,0.04)'
+                        : theme.palette.action.hover,
                   }}
                 >
                   <TableCell sx={{ fontWeight: 600 }}>Employee</TableCell>
@@ -537,7 +538,7 @@ export default function UserManagement() {
                   const isSelf     = user.id === row.id;
 
                   return (
-                    <TableRow key={row.id} hover>
+                    <TableRow key={row.id} hover sx={{ '& td': { py: 1.75 } }}>
 
                       {/* Avatar + Name */}
                       <TableCell>
@@ -653,49 +654,62 @@ export default function UserManagement() {
 
                       {/* Actions */}
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                        {!isSelf && (
-                          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
-                            <Tooltip title="Edit user">
-                              <IconButton
-                                size="small"
-                                onClick={() => openEdit(row)}
-                                sx={{ color: 'text.secondary' }}
-                              >
-                                <EditIcon fontSize="small" />
-                              </IconButton>
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
+                          {isSelf ? (
+                            <Tooltip title="Cannot modify your own account">
+                              <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                <IconButton size="small" disabled sx={{ color: 'text.disabled' }}>
+                                  <EditIcon fontSize="small" />
+                                </IconButton>
+                                <IconButton size="small" disabled sx={{ color: 'text.disabled' }}>
+                                  <BlockIcon fontSize="small" />
+                                </IconButton>
+                              </Box>
                             </Tooltip>
-                            <Tooltip title={row.is_active ? 'Deactivate' : 'Activate'}>
-                              <IconButton
-                                size="small"
-                                onClick={() => handleDeactivate(row)}
-                                sx={{ color: row.is_active ? '#e65100' : '#388e3c' }}
-                              >
-                                {row.is_active
-                                  ? <BlockIcon fontSize="small" />
-                                  : <CheckCircleIcon fontSize="small" />
-                                }
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Reset password">
-                              <IconButton
-                                size="small"
-                                onClick={() => { setResetPwUser(row); setResetPwResult(null); }}
-                                sx={{ color: 'text.secondary' }}
-                              >
-                                <LockResetIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Delete user">
-                              <IconButton
-                                size="small"
-                                onClick={() => setDeleteUser(row)}
-                                sx={{ color: '#d32f2f' }}
-                              >
-                                <DeleteIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          </Box>
-                        )}
+                          ) : (
+                            <>
+                              <Tooltip title="Edit user">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => openEdit(row)}
+                                  sx={{ color: 'text.secondary' }}
+                                >
+                                  <EditIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title={row.is_active ? 'Deactivate' : 'Activate'}>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleDeactivate(row)}
+                                  sx={{ color: row.is_active ? '#e65100' : '#388e3c' }}
+                                >
+                                  {row.is_active
+                                    ? <BlockIcon fontSize="small" />
+                                    : <CheckCircleIcon fontSize="small" />
+                                  }
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Reset password">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => { setResetPwUser(row); setResetPwResult(null); }}
+                                  sx={{ color: 'text.secondary' }}
+                                >
+                                  <LockResetIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Delete user">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => setDeleteUser(row)}
+                                  sx={{ color: '#dc2626' }}
+                                >
+                                  <DeleteIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </>
+                          )}
+                        </Box>
                       </TableCell>
                     </TableRow>
                   );

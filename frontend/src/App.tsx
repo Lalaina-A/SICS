@@ -124,7 +124,7 @@ function AppContent({
           flexDirection: "column",
           height: "100%",
           ml: showSidebar ? `${sidebarWidth}px` : 0,
-          transition: "margin-left 220ms cubic-bezier(0.2, 0, 0, 1)",
+          transition: "margin-left 280ms cubic-bezier(0.4, 0, 0.2, 1)",
         }}
       >
         {showSidebar && (
@@ -252,8 +252,19 @@ function AppContent({
                 anchorEl={themeAnchorEl}
                 open={openThemeMenu}
                 onClose={() => setThemeAnchorEl(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+                transitionDuration={200}
                 slotProps={{
-                  paper: { sx: { borderRadius: 2, minWidth: 180 } },
+                  paper: {
+                    sx: {
+                      borderRadius: 2,
+                      minWidth: 180,
+                      mt: 1,
+                      boxShadow: (t) => t.shadows[4],
+                      transition: "all 200ms cubic-bezier(0.4, 0, 0.2, 1)",
+                    },
+                  },
                 }}
               >
                 {THEME_PRESETS.map((preset, idx) => (
@@ -566,6 +577,8 @@ function App() {
       buildSicsTheme(
         mode,
         mode === "dark" ? activePreset.darkPrimary : activePreset.primary,
+        activePreset.light,
+        activePreset.dark,
       ),
     [mode, activePreset],
   );

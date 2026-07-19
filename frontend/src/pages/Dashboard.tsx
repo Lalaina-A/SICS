@@ -16,21 +16,21 @@ const quickActions = [
     title: "Ask Assistant",
     description: "Query your documents with RAG",
     icon: <SmartToyIcon sx={{ fontSize: 32 }} />,
-    color: "#a371f7",
+    color: "primary.main",
     path: "/rag",
   },
   {
     title: "Team Chat",
     description: "Collaborate with your channels",
     icon: <ChatIcon sx={{ fontSize: 32 }} />,
-    color: "#f778ba",
+    color: "secondary.main",
     path: "/chat",
   },
   {
     title: "My Documents",
     description: "Upload or manage files",
     icon: <FolderIcon sx={{ fontSize: 32 }} />,
-    color: "#58a6ff",
+    color: "info.main",
     path: "/manage-documents",
   },
 ];
@@ -59,10 +59,12 @@ export default function Dashboard() {
                 transition: "all 0.2s cubic-bezier(0.2, 0, 0, 1)",
                 "&:hover": {
                   transform: "translateY(-4px)",
-                  boxShadow: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? `0 8px 24px ${action.color}22`
-                      : `0 8px 24px ${action.color}33`,
+                  boxShadow: (theme) => {
+                    const c = (theme.palette as any)[action.color.replace("theme.palette.", "").replace(".main", "")] ?? theme.palette.primary.main;
+                    return theme.palette.mode === "dark"
+                      ? `0 8px 24px ${c}22`
+                      : `0 8px 24px ${c}33`;
+                  },
                   borderColor: action.color,
                 },
               }}
@@ -79,7 +81,11 @@ export default function Dashboard() {
               >
                 <Box
                   sx={{
-                    bgcolor: `${action.color}12`,
+                    bgcolor: (theme) => {
+                      const key = action.color.replace("theme.palette.", "").replace(".main", "");
+                      const c = (theme.palette as any)[key] ?? action.color;
+                      return `${c}12`;
+                    },
                     color: action.color,
                     p: 1.75,
                     borderRadius: "50%",

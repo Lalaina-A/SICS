@@ -167,6 +167,8 @@ SICS/
 │   │   │   │   └── validation.middleware.ts  # Joi validation schemas
 │   │   │   ├── routes/
 │   │   │   │   └── auth.routes.ts       # All route definitions
+│   │   │   ├── utils/
+│   │   │   │   └── audit.ts             # Centralized audit helper (emitAuditLog → admin-service)
 │   │   │   ├── prisma/
 │   │   │   │   └── index.ts             # PrismaClient singleton + re-exported enums
 │   │   │   ├── scripts/
@@ -253,7 +255,8 @@ SICS/
 │   │   ├── api/
 │   │   │   └── client.ts               # Axios instance with interceptors (auto-refresh)
 │   │   ├── store/
-│   │   │   └── authStore.ts            # Zustand store (login, signup, 2FA, logout)
+│   │   │   ├── authStore.ts            # Zustand store (login, signup, 2FA, logout)
+│   │   │   └── notificationStore.ts    # Zustand store (notifications, unread count)
 │   │   ├── components/
 │   │   │   ├── Navbar.tsx               # Top navigation bar (legacy)
 │   │   │   ├── Sidebar.tsx              # Collapsible sidebar navigation
@@ -287,6 +290,7 @@ SICS/
 │   │   │   ├── GapAnalysis.tsx
 │   │   │   ├── QueryHistory.tsx
 │   │   │   ├── FeedbackViewer.tsx
+│   │   │   ├── FeedbackSubmitPage.tsx
 │   │   │   ├── EmployeeDirectory.tsx
 │   │   │   └── TOTPSetup.tsx
 │   │   ├── theme/
@@ -489,6 +493,51 @@ Created by any authenticated user. Has `members`, `messages`, `gap_notifications
 
 ---
 
+## 2.6 Centralized Audit Trail
+
+Auth-service emits audit events to admin-service via HTTP for centralized storage. This ensures all security-relevant actions (login, logout, register, 2FA, password changes, admin operations) are logged in one place regardless of which service originated them.
+
+**Emission utility:** `auth_service/src/utils/audit.ts`
+
+```typescript
+interface AuditPayload {
+  user_id: string;
+  action: string;           // e.g. 'LOGIN', 'LOGOUT', 'REGISTER', 'ADMIN_USER_CREATE', 'PASSWORD_CHANGE'
+  resource_type: string;    // e.g. 'Auth', 'User', '2FA'
+  status: 'SUCCESS' | 'FAILURE';
+  resource_id?: string;
+  reason?: string;
+  changes?: Record<string, any>;
+}
+
+async function emitAuditLog(payload: AuditPayload): Promise<void>
+  // POSTs to ADMIN_SERVICE_URL/api/admin/audit/logs
+  // Fire-and-forget: errors are logged but do not block the request
+  // Uses INTERNAL_SERVICE_TOKEN for authentication
+```
+
+**Events emitted from auth-service controller:**
+| Action | Trigger | Status |
+|---|---|---|
+| `LOGIN` | Successful login (no 2FA) | SUCCESS |
+| `LOGOUT` | User logout | SUCCESS |
+| `REGISTER` | New user registration | SUCCESS |
+| `2FA_SETUP` | 2FA TOTP setup initiated | SUCCESS |
+| `2FA_CONFIRM` | 2FA TOTP confirmed | SUCCESS |
+| `2FA_DISABLE` | 2FA disabled | SUCCESS |
+| `PASSWORD_CHANGE` | User changes own password | SUCCESS/FAILURE |
+| `ADMIN_USER_CREATE` | Admin creates user | SUCCESS/FAILURE |
+| `ADMIN_ROLE_UPDATE` | Admin changes user role | SUCCESS/FAILURE |
+| `ADMIN_USER_DELETE` | Admin deletes user | SUCCESS/FAILURE |
+| `ADMIN_PASSWORD_RESET` | Admin resets user password | SUCCESS/FAILURE |
+| `ADMIN_2FA_DISABLE` | Admin disables user 2FA | SUCCESS/FAILURE |
+
+**Consumer:** Admin-service `POST /api/admin/audit/logs` stores all events in `sics_admin.audit_logs` table.
+
+**Docker env var:** `ADMIN_SERVICE_URL=http://admin-service:8002` (set in `docker-compose.yml` for auth-service).
+
+---
+
 ## 3. Complete Class, Interface, & Schema Registry
 
 ### 3.1 Auth Service (TypeScript / Prisma)
@@ -596,6 +645,7 @@ class AuthService {
   async verifyEmail(token: string): Promise<{ message }>
   async updateProfile(userId: string, data: { username?, email?, avatar_url? }): Promise<UserDTO>
   async updateAvatar(userId: string, avatar_url: string): Promise<UserDTO>
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ message }>
   async searchUsers(query: string): Promise<UserDTO[]>
 
   // Private helpers
@@ -638,6 +688,7 @@ class AuthController {
   async uploadAvatar(req, res): Promise<void>
   async updateUserRole(req, res): Promise<void>
   async deleteUser(req, res): Promise<void>
+  async changePassword(req, res): Promise<void>
 
   private determineClearanceLevelForRole(role: Role): number
 }
@@ -713,6 +764,7 @@ POST /api/auth/reset-password                     → [validate(passwordResetSch
 POST /api/auth/admin/users                        → [authenticateToken, requireRole(['ADMIN']), validate(adminCreateUserSchema)] → createUserByAdmin
 PUT  /api/auth/admin/users/:userId/role           → [authenticateToken, requireRole(['ADMIN']), validate(roleUpdateSchema)] → updateUserRole
 DELETE /api/auth/admin/users/:userId              → [authenticateToken, requireRole(['ADMIN'])] → deleteUser
+POST /api/auth/change-password                    → [authenticateToken] → changePassword
 ```
 
 #### `src/prisma/index.ts`

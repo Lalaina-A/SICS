@@ -39,6 +39,7 @@ import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
+import CloseIcon from "@mui/icons-material/Close";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
 import {
@@ -48,6 +49,7 @@ import {
   SicsLoadingState,
   SicsEmptyState,
   SicsPrimaryButton,
+  SicsSecondaryButton,
 } from "../components/sics";
 import {
   CLEARANCE_COLORS,
@@ -153,7 +155,7 @@ export default function DocumentManager() {
   // ── Upload state ──────────────────────────────────────────────────────────
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<UploadedFile[]>([]);
-  const [uploadLoading, setUploadLoading] = useState(false);
+  const [, setUploadLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [clearanceLevel, setClearanceLevel] = useState<number>(
     user?.clearance_level ?? 1,
@@ -390,13 +392,23 @@ export default function DocumentManager() {
         title="Documents"
         icon={<FolderOpenIcon />}
         action={
-          <SicsPrimaryButton
-            startIcon={<CloudUploadIcon />}
-            onClick={() => setUploadPanelOpen(!uploadPanelOpen)}
-            size="small"
-          >
-            {uploadPanelOpen ? "Hide Upload" : "Upload Document"}
-          </SicsPrimaryButton>
+          uploadPanelOpen ? (
+            <SicsSecondaryButton
+              startIcon={<CloseIcon />}
+              onClick={() => setUploadPanelOpen(false)}
+              size="small"
+            >
+              Close
+            </SicsSecondaryButton>
+          ) : (
+            <SicsPrimaryButton
+              startIcon={<CloudUploadIcon />}
+              onClick={() => setUploadPanelOpen(true)}
+              size="small"
+            >
+              Upload Document
+            </SicsPrimaryButton>
+          )
         }
       />
 
@@ -410,40 +422,48 @@ export default function DocumentManager() {
             border: 1,
             borderColor: "divider",
             borderRadius: 2,
+            overflow: "hidden",
           }}
         >
-          <Box sx={{ mb: 2, display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Box sx={{ mb: 2.5, display: "flex", alignItems: "center", gap: 1.5 }}>
             <CloudUploadIcon color="primary" fontSize="small" />
             <Typography variant="subtitle1" fontWeight={700}>
               Upload Documents
             </Typography>
           </Box>
 
-          <FormControl size="small" sx={{ minWidth: 220, mb: 2 }}>
-            <InputLabel id="clearance-level-label">Clearance Level</InputLabel>
-            <Select
-              labelId="clearance-level-label"
-              value={clearanceLevel}
-              label="Clearance Level"
-              onChange={(e) => setClearanceLevel(Number(e.target.value))}
-            >
-              {(
-                [
-                  { value: 1, label: "1 — Public" },
-                  { value: 2, label: "2 — Internal" },
-                  { value: 3, label: "3 — Confidential" },
-                  { value: 4, label: "4 — Secret" },
-                ] as const
-              )
-                .filter((opt) => opt.value <= (user?.clearance_level ?? 1))
-                .map((opt) => (
-                  <MenuItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </MenuItem>
-                ))}
-            </Select>
-          </FormControl>
+          {/* Clearance dropdown — anchored with label */}
+          <Box sx={{ mb: 2.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75, fontWeight: 600 }}>
+              Document Clearance Level
+            </Typography>
+            <FormControl size="small" sx={{ minWidth: 220 }}>
+              <InputLabel id="clearance-level-label">Clearance Level</InputLabel>
+              <Select
+                labelId="clearance-level-label"
+                value={clearanceLevel}
+                label="Clearance Level"
+                onChange={(e) => setClearanceLevel(Number(e.target.value))}
+              >
+                {(
+                  [
+                    { value: 1, label: "1 — Public" },
+                    { value: 2, label: "2 — Internal" },
+                    { value: 3, label: "3 — Confidential" },
+                    { value: 4, label: "4 — Secret" },
+                  ] as const
+                )
+                  .filter((opt) => opt.value <= (user?.clearance_level ?? 1))
+                  .map((opt) => (
+                    <MenuItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </MenuItem>
+                  ))}
+              </Select>
+            </FormControl>
+          </Box>
 
+          {/* Drop zone — flex column layout */}
           <Paper
             elevation={0}
             onDragEnter={handleDrag}
@@ -451,18 +471,20 @@ export default function DocumentManager() {
             onDragOver={handleDrag}
             onDrop={handleDrop}
             sx={{
-              p: 3,
-              textAlign: "center",
+              p: 4,
+              minHeight: 150,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1,
               cursor: "pointer",
-              backgroundColor: dragActive
-                ? "action.hover"
-                : "grey.50",
-              transition: "all 0.3s ease",
+              backgroundColor: dragActive ? "action.hover" : "grey.50",
+              transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
               border: dragActive
                 ? "2px dashed primary.main"
                 : "2px dashed grey.400",
               borderRadius: 1,
-              mb: 2,
             }}
             onClick={() => inputRef.current?.click()}
           >
@@ -474,21 +496,25 @@ export default function DocumentManager() {
               onChange={handleChange}
               accept=".pdf,.docx,.doc,.xlsx,.xls,.txt"
             />
-            <CloudUploadIcon sx={{ fontSize: 40, color: "primary.main", mb: 1 }} />
-            <Typography variant="subtitle2" gutterBottom>
+            <CloudUploadIcon sx={{ fontSize: 40, color: "primary.main" }} />
+            <Typography variant="subtitle2">
               {dragActive ? "Drop files here" : "Drag and drop files here"}
             </Typography>
-            <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+            <Typography variant="caption" color="text.secondary">
               or click to select files
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.disabled">
               Supported: PDF, DOCX, XLSX, TXT
             </Typography>
-            <Box sx={{ mt: 1.5 }}>
-              <Button variant="contained" size="small" component="span">
-                Select Files
-              </Button>
-            </Box>
+            <Button
+              variant="contained"
+              size="small"
+              component="span"
+              sx={{ mt: 1, borderRadius: 1.5, textTransform: "none", fontWeight: 600 }}
+              onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+            >
+              Select Files
+            </Button>
           </Paper>
 
           {uploadFiles.length > 0 && (

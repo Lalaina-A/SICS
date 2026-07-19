@@ -4,7 +4,6 @@ import {
   Card,
   CardContent,
   Grid,
-  Chip,
   Divider,
   Paper,
   Button,
@@ -124,14 +123,6 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
             <Typography variant="subtitle2" fontWeight={600}>
               User #{entry.user_id}
             </Typography>
-            {entry.resource_type && (
-              <Chip
-                label={entry.resource_type}
-                size="small"
-                variant="outlined"
-                sx={{ fontSize: "0.6875rem", height: 20 }}
-              />
-            )}
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -168,7 +159,7 @@ function FeedbackCard({ entry }: { entry: AuditEntry }) {
             </Typography>
             <Typography
               variant="body2"
-              color="text.secondary"
+              color="text.primary"
               sx={{
                 mb: 1,
                 fontStyle: "italic",

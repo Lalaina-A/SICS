@@ -5,6 +5,7 @@ import {
   ListItemIcon,
   ListItemText,
   Box,
+  Divider,
   useTheme,
   Typography,
   IconButton,
@@ -19,20 +20,20 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import DashboardIcon from "@mui/icons-material/Dashboard";
-import SmartToyIcon from "@mui/icons-material/SmartToy";
-import ChatIcon from "@mui/icons-material/Chat";
-import FolderIcon from "@mui/icons-material/Folder";
-import SettingsIcon from "@mui/icons-material/Settings";
+import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
+import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
+import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import MenuOpenIcon from "@mui/icons-material/MenuOpen";
-import AnalyticsIcon from "@mui/icons-material/Analytics";
-import ForumIcon from "@mui/icons-material/Forum";
-import HistoryIcon from "@mui/icons-material/History";
-import RateReviewIcon from "@mui/icons-material/RateReview";
-import ListAltIcon from "@mui/icons-material/ListAlt";
-import BadgeIcon from "@mui/icons-material/Badge";
-import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
+import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
+import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
+import RateReviewOutlinedIcon from "@mui/icons-material/RateReviewOutlined";
+import ListAltOutlinedIcon from "@mui/icons-material/ListAltOutlined";
+import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuthStore } from "../store/authStore";
 import UserAvatar from "./UserAvatar";
@@ -70,51 +71,43 @@ export const Sidebar = ({
   const isManager = user?.role === "ADMIN" || user?.role === "MANAGER";
   const isAdmin = user?.role === "ADMIN";
 
-  const navItems = [
+  const workspaceItems = [
     ...(!isAdmin
-      ? [{ label: "Dashboard", path: "/dashboard", icon: <DashboardIcon /> }]
-      : [{ label: "Dashboard", path: "/admin", icon: <DashboardIcon /> }]
+      ? [{ label: "Dashboard", path: "/dashboard", icon: <DashboardOutlinedIcon /> }]
+      : [{ label: "Dashboard", path: "/admin", icon: <DashboardOutlinedIcon /> }]
     ),
-    { label: "RAG Chat", path: "/rag", icon: <SmartToyIcon /> },
-    { label: "Query History", path: "/query-history", icon: <HistoryIcon /> },
-    { label: "Chat", path: "/chat", icon: <ChatIcon /> },
-    { label: "Channels", path: "/channels", icon: <ForumIcon /> },
-    { label: "Directory", path: "/directory", icon: <BadgeIcon /> },
-    { label: "Documents", path: "/manage-documents", icon: <FolderIcon /> },
-    { label: "Submit Feedback", path: "/feedback/submit", icon: <RateReviewIcon /> },
+    { label: "RAG Chat", path: "/rag", icon: <SmartToyOutlinedIcon /> },
+    { label: "Query History", path: "/query-history", icon: <HistoryOutlinedIcon /> },
+    { label: "Chat", path: "/chat", icon: <ChatBubbleOutlineOutlinedIcon /> },
+    { label: "Channels", path: "/channels", icon: <ForumOutlinedIcon /> },
+    { label: "Directory", path: "/directory", icon: <BadgeOutlinedIcon /> },
+    { label: "Documents", path: "/manage-documents", icon: <FolderOpenOutlinedIcon /> },
+    { label: "Submit Feedback", path: "/feedback/submit", icon: <RateReviewOutlinedIcon /> },
   ];
 
+  const managementItems: { label: string; path: string; icon: React.ReactNode }[] = [];
+
   if (isManager && !isAdmin) {
-    navItems.push({
+    managementItems.push({
       label: "Admin Dashboard",
       path: "/admin",
-      icon: <SettingsIcon />,
+      icon: <SettingsOutlinedIcon />,
     });
   }
 
   if (isManager) {
-    navItems.push({
-      label: "Audit Logs",
-      path: "/audit-logs",
-      icon: <ListAltIcon />,
-    });
-    navItems.push({
-      label: "Gap Analysis",
-      path: "/gaps",
-      icon: <AnalyticsIcon />,
-    });
-    navItems.push({
-      label: "Feedback",
-      path: "/feedback",
-      icon: <RateReviewIcon />,
-    });
+    managementItems.push(
+      { label: "Feedback Logs", path: "/feedback", icon: <RateReviewOutlinedIcon /> },
+      { label: "Audit Logs", path: "/audit-logs", icon: <ListAltOutlinedIcon /> },
+      { label: "Gap Analysis", path: "/gaps", icon: <InsightsOutlinedIcon /> },
+    );
   }
 
   if (isAdmin) {
-    navItems.push({
+    managementItems.push({
       label: "User Management",
       path: "/users",
-      icon: <ManageAccountsIcon />,
+      icon: <ManageAccountsOutlinedIcon />,
     });
   }
 
@@ -147,7 +140,7 @@ export const Sidebar = ({
         display: "flex",
         flexDirection: "column",
         transition:
-          "width 220ms cubic-bezier(0.2, 0, 0, 1), background-color 220ms ease, box-shadow 220ms ease",
+          "width 280ms cubic-bezier(0.4, 0, 0.2, 1), background-color 220ms ease, box-shadow 220ms ease",
         backdropFilter: "blur(20px)",
       }}
     >
@@ -200,7 +193,7 @@ export const Sidebar = ({
               onClick={handleDrawerToggle}
               sx={{
                 color: "text.secondary",
-                transition: "all 0.3s ease",
+                transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                 "&:hover": {
                   transform: "rotate(90deg)",
                   bgcolor: "action.hover",
@@ -216,7 +209,7 @@ export const Sidebar = ({
             onClick={handleDrawerToggle}
             sx={{
               color: "text.secondary",
-              transition: "all 0.3s ease",
+              transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
               "&:hover": {
                 transform: "rotate(-90deg)",
                 bgcolor: "action.hover",
@@ -240,7 +233,7 @@ export const Sidebar = ({
           overflowX: "hidden",
         }}
       >
-        {navItems.map((item) => {
+        {workspaceItems.map((item) => {
           const isActive = location.pathname.startsWith(item.path);
 
           const listItemContent = (
@@ -251,9 +244,99 @@ export const Sidebar = ({
                 minHeight: 44,
                 justifyContent: isOpen ? "initial" : "center",
                 px: isOpen ? 2 : 1,
-                bgcolor: isActive ? "primary.main" : "transparent",
-                color: isActive ? "primary.contrastText" : "text.primary",
-                transition: "all 0.15s ease",
+                bgcolor: isActive
+                  ? (theme) => theme.palette.mode === "dark"
+                    ? "rgba(99, 102, 241, 0.12)"
+                    : "rgba(99, 102, 241, 0.08)"
+                  : "transparent",
+                color: isActive ? "primary.main" : "text.primary",
+                borderLeft: "3px solid",
+                borderColor: isActive ? "primary.main" : "transparent",
+                transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+                position: "relative",
+                overflow: "hidden",
+                "&:hover": {
+                  transform: isActive ? "none" : "translateX(2px)",
+                  bgcolor: isActive ? "primary.dark" : "action.hover",
+                },
+                "&:active": {
+                  transform: "scale(0.98)",
+                },
+                "&:focus-visible": {
+                  outline: "2px solid",
+                  outlineColor: "primary.main",
+                  outlineOffset: "2px",
+                },
+              }}
+            >
+              <ListItemIcon
+                sx={{
+                  color: "inherit",
+                  minWidth: 0,
+                  mr: isOpen ? 1.5 : 0,
+                  justifyContent: "center",
+                }}
+              >
+                {item.icon}
+              </ListItemIcon>
+              {isOpen && (
+                <ListItemText
+                  primary={item.label}
+                  primaryTypographyProps={{
+                    fontWeight: isActive ? 600 : 500,
+                    fontSize: "0.875rem",
+                  }}
+                />
+              )}
+            </ListItemButton>
+          );
+
+          return (
+            <ListItem disablePadding key={item.path} sx={{ display: "block" }}>
+              {isOpen ? (
+                listItemContent
+              ) : (
+                <Tooltip title={item.label} placement="right">
+                  {listItemContent}
+                </Tooltip>
+              )}
+            </ListItem>
+          );
+        })}
+
+        {managementItems.length > 0 && isOpen && (
+          <>
+            <Divider sx={{ my: 1, mx: 1 }} />
+            <Typography
+              variant="caption"
+              color="text.disabled"
+              sx={{ px: 2, pt: 0.5, pb: 0.25, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase", fontSize: "0.65rem" }}
+            >
+              Management
+            </Typography>
+          </>
+        )}
+
+        {managementItems.map((item) => {
+          const isActive = location.pathname.startsWith(item.path);
+
+          const listItemContent = (
+            <ListItemButton
+              onClick={() => navigate(item.path)}
+              sx={{
+                borderRadius: 1.5,
+                minHeight: 44,
+                justifyContent: isOpen ? "initial" : "center",
+                px: isOpen ? 2 : 1,
+                bgcolor: isActive
+                  ? (theme) => theme.palette.mode === "dark"
+                    ? "rgba(99, 102, 241, 0.12)"
+                    : "rgba(99, 102, 241, 0.08)"
+                  : "transparent",
+                color: isActive ? "primary.main" : "text.primary",
+                borderLeft: "3px solid",
+                borderColor: isActive ? "primary.main" : "transparent",
+                transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
                 position: "relative",
                 overflow: "hidden",
                 "&:hover": {
@@ -314,7 +397,7 @@ export const Sidebar = ({
                 minHeight: 44,
                 px: 2,
                 color: "text.primary",
-                transition: "all 0.15s ease",
+                transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
                 "&:hover": {
                   bgcolor: "action.hover",
                 },
@@ -338,6 +421,7 @@ export const Sidebar = ({
                   justifyContent: "center",
                   px: 1,
                   color: "text.primary",
+                  transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
                   "&:hover": {
                     bgcolor: "action.hover",
                   },

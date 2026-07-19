@@ -117,7 +117,11 @@ const DocumentUpload = () => {
         </Typography>
       </Box>
 
-      <Box sx={{ mb: 3 }}>
+      {/* Clearance dropdown — anchored with label */}
+      <Box sx={{ mb: 2.5 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75, fontWeight: 600 }}>
+          Document Clearance Level
+        </Typography>
         <FormControl size="small" sx={{ minWidth: 220 }}>
           <InputLabel id="clearance-level-label">Clearance Level</InputLabel>
           <Select
@@ -144,6 +148,7 @@ const DocumentUpload = () => {
         </FormControl>
       </Box>
 
+      {/* Drop zone — flex column layout */}
       <Paper
         elevation={2}
         onDragEnter={handleDrag}
@@ -152,11 +157,16 @@ const DocumentUpload = () => {
         onDrop={handleDrop}
         sx={{
           p: 4,
-          textAlign: "center",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 1,
           cursor: "pointer",
-          backgroundColor: dragActive ? "#f5f5f5" : "#fafafa",
-          transition: "all 0.3s ease",
-          border: dragActive ? "2px dashed #1976d2" : "2px dashed #ccc",
+          backgroundColor: dragActive ? "action.hover" : "grey.50",
+          transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+          border: dragActive ? "2px dashed primary.main" : "2px dashed grey.400",
+          borderRadius: 2,
           mb: 2,
         }}
         onClick={() => inputRef.current?.click()}
@@ -169,23 +179,25 @@ const DocumentUpload = () => {
           onChange={handleChange}
           accept=".pdf,.docx,.doc,.xlsx,.xls,.txt"
         />
-
-        <CloudUploadIcon sx={{ fontSize: 48, color: "#1976d2", mb: 1 }} />
-        <Typography variant="h6" gutterBottom>
+        <CloudUploadIcon sx={{ fontSize: 48, color: "primary.main" }} />
+        <Typography variant="h6">
           {dragActive ? "Drop files here" : "Drag and drop files here"}
         </Typography>
-        <Typography variant="body2" color="textSecondary" gutterBottom>
+        <Typography variant="body2" color="text.secondary">
           or click to select files
         </Typography>
-        <Typography variant="caption" color="textSecondary">
+        <Typography variant="caption" color="text.disabled">
           Supported formats: PDF, DOCX, XLSX, TXT
         </Typography>
-
-        <Box sx={{ mt: 2 }}>
-          <Button variant="contained" component="span">
-            Select Files
-          </Button>
-        </Box>
+        <Button
+          variant="contained"
+          size="small"
+          component="span"
+          sx={{ mt: 1, borderRadius: 1.5, textTransform: "none", fontWeight: 600 }}
+          onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+        >
+          Select Files
+        </Button>
       </Paper>
 
       {files.length > 0 && (
