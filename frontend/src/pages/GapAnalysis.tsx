@@ -32,6 +32,8 @@ import {
 interface RecentGap {
   query: string;
   reason: string;
+  user_id?: string;
+  username?: string;
   timestamp: string;
 }
 
@@ -62,6 +64,9 @@ const GapAnalysis = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  const isManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const queryUserId = isManager ? "all" : user?.id ?? "";
+
   useEffect(() => {
     if (user) {
       fetchData(days);
@@ -73,8 +78,8 @@ const GapAnalysis = () => {
     setError(false);
     try {
       const [gapsRes, summaryRes] = await Promise.all([
-        api.get(`/rag/analytics/gaps?user_id=${user!.id}&days=${selectedDays}`),
-        api.get(`/rag/analytics/summary?user_id=${user!.id}&days=${selectedDays}`),
+        api.get(`/rag/analytics/gaps?user_id=${queryUserId}&days=${selectedDays}`),
+        api.get(`/rag/analytics/summary?user_id=${queryUserId}&days=${selectedDays}`),
       ]);
       setGapData(gapsRes.data ?? null);
       setSummary(summaryRes.data ?? null);
@@ -166,6 +171,7 @@ const GapAnalysis = () => {
           <Table>
             <TableHead>
               <TableRow>
+                {isManager && <TableCell>User</TableCell>}
                 <TableCell>Query</TableCell>
                 <TableCell>Reason</TableCell>
                 <TableCell>Timestamp</TableCell>
@@ -174,6 +180,11 @@ const GapAnalysis = () => {
             <TableBody>
               {paginatedGaps.map((gap, idx) => (
                 <TableRow key={idx} hover>
+                  {isManager && (
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      {gap.username || (gap.user_id ? gap.user_id.slice(0, 8) + "..." : "—")}
+                    </TableCell>
+                  )}
                   <TableCell sx={{ maxWidth: 420, wordBreak: "break-word" }}>
                     {gap.query}
                   </TableCell>

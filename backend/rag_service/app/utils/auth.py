@@ -32,6 +32,7 @@ async def verify_jwt_token(credentials: HTTPAuthorizationCredentials = Depends(s
         
         return {
             "user_id": user_id,
+            "username": payload.get("username", ""),
             "email": payload.get("email"),
             "role": payload.get("role"),
             "clearance_level": payload.get("clearance_level", 1),

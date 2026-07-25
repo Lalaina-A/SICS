@@ -86,3 +86,6 @@ prom_data/
 loki_data/
 
 .venv/
+
+diagrams/
+memoire/

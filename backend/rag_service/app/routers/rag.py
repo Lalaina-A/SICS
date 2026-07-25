@@ -204,23 +204,20 @@ async def stream_rag_generation(
                 query_record = UserQuery(
                     id=str(uuid.uuid4()),
                     user_id=request.user_id,
+                    username=user_data.get("username", ""),
                     user_clearance=request.user_clearance,
                     query_text=request.query,
-                    retrieved_chunks=json.dumps([{
-                        "chunk_id": r.get("chunk_id"),
-                        "filename": r.get("filename"),
-                        "score": r.get("score"),
-                    } for r in allowed_results]),
-                    answer_text=answer,
+                    answer=answer,
                     confidence_score=confidence,
-                    gap_detected=confidence < 0.3,
-                    gap_reason="Low confidence" if confidence < 0.3 else None,
-                    processing_time_ms=(time.time() - start_time) * 1000,
+                    found_in_documents=len(allowed_results) > 0,
+                    is_gap=confidence < settings.MIN_CONTEXT_SIMILARITY,
+                    gap_reason="Low confidence" if confidence < settings.MIN_CONTEXT_SIMILARITY else None,
+                    used_chunk_ids=[r.get("chunk_id") for r in allowed_results],
                 )
                 db.add(query_record)
                 db.commit()
             except Exception as e:
-                logger.warning(f"Failed to store query record: {e}")
+                logger.error(f"Failed to store query record: {e}")
 
         return StreamingResponse(
             generate(),

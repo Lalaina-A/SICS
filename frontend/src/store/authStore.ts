@@ -188,12 +188,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setupTOTP: async () => {
     const response = await api.post("/auth/2fa/setup");
-    return response.data;
+    const payload = response.data?.data ?? response.data;
+    return payload;
   },
 
   confirmTOTP: async (totpCode: string, secret: string) => {
-    const response = await api.post("/auth/2fa/confirm", { totpCode, secret });
-    return response.data;
+    const response = await api.post("/auth/2fa/confirm", { code: totpCode, secret });
+    const payload = response.data?.data ?? response.data;
+    return payload;
   },
 
   loadAuthFromStorage: () => {

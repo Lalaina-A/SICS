@@ -47,6 +47,7 @@ function signAccessToken(user: UserDTO): string {
   return jwt.sign(
     {
       userId: user.id,
+      username: user.username,
       email: user.email,
       avatar_url: user.avatar_url,
       role: user.role,

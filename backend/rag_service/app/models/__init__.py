@@ -79,6 +79,7 @@ class UserQuery(Base):
 
     id = Column(String(36), primary_key=True, index=True)
     user_id = Column(String(36), nullable=False, index=True)
+    username = Column(String(100), nullable=True)
     user_clearance = Column(Integer, nullable=False)
     
     # Query details

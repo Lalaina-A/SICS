@@ -120,19 +120,26 @@ SOURCES:
 QUESTION: {query}"""
 
     def _calculate_confidence(self, chunks: List[dict]) -> float:
-        """Calculate confidence score based on context quality"""
+        """Calculate confidence score based on context quality.
+
+        Only rewards chunk coverage when chunks are meaningfully relevant
+        (best score >= 0.5). Below that, confidence reflects raw relevance only.
+        """
         if not chunks:
             return 0.0
 
         scores = [chunk.get("score", 0) for chunk in chunks]
+        best_score = max(scores) if scores else 0.0
         avg_score = sum(scores) / len(scores) if scores else 0.0
 
-        # Weight toward the best chunk, not just average
-        best_score = max(scores) if scores else 0.0
-        chunk_factor = min(1.0, len(chunks) / settings.MAX_CONTEXT_CHUNKS)
+        if best_score >= 0.5:
+            # Good relevance — factor in chunk coverage
+            chunk_factor = min(1.0, len(chunks) / settings.MAX_CONTEXT_CHUNKS)
+            confidence = (best_score * 0.6) + (avg_score * 0.2) + (chunk_factor * 0.2)
+        else:
+            # Poor relevance — don't reward having many irrelevant chunks
+            confidence = (best_score * 0.7) + (avg_score * 0.3)
 
-        # 60% best score + 20% average + 20% chunk coverage
-        confidence = (best_score * 0.6) + (avg_score * 0.2) + (chunk_factor * 0.2)
         return min(1.0, max(0.0, round(confidence, 3)))
 
     def _generate_without_llm(

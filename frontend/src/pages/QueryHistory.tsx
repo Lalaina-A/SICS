@@ -14,6 +14,7 @@ import {
   FormControl,
   InputLabel,
   Button,
+  Chip,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
 import { useState, useEffect } from "react";
@@ -29,17 +30,16 @@ import {
   SicsEmptyState,
 } from "../components/sics";
 
-interface RecentGap {
+interface QueryItem {
+  id: string;
+  user_id: string;
+  username: string;
   query: string;
-  reason: string;
-  timestamp: string;
-}
-
-interface GapData {
-  user_id: number;
-  total_gaps: number;
-  gap_reasons: Record<string, number>;
-  recent_gaps: RecentGap[];
+  answer: string | null;
+  confidence: number | null;
+  is_gap: boolean;
+  gap_reason: string | null;
+  timestamp: string | null;
 }
 
 interface SummaryData {
@@ -55,31 +55,45 @@ export default function QueryHistory() {
   const { user } = useAuthStore();
   const [days, setDays] = useState<number>(30);
   const [summary, setSummary] = useState<SummaryData | null>(null);
-  const [gapData, setGapData] = useState<GapData | null>(null);
+  const [queries, setQueries] = useState<QueryItem[]>([]);
+  const [totalQueries, setTotalQueries] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  const isManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const queryUserId = isManager ? "all" : user?.id ?? "";
+
   useEffect(() => {
     if (user) {
-      fetchData(days);
+      setPage(0);
+      fetchData(days, 0, rowsPerPage);
     }
   }, [user, days]);
 
-  const fetchData = async (selectedDays: number) => {
+  useEffect(() => {
+    if (user) {
+      fetchData(days, page * rowsPerPage, rowsPerPage);
+    }
+  }, [page, rowsPerPage]);
+
+  const fetchData = async (selectedDays: number, offset: number, limit: number) => {
     setLoading(true);
     setError(false);
     try {
-      const [summaryRes, gapsRes] = await Promise.all([
+      const [summaryRes, queriesRes] = await Promise.all([
         api.get(
-          `/rag/analytics/summary?user_id=${user!.id}&days=${selectedDays}`,
+          `/rag/analytics/summary?user_id=${queryUserId}&days=${selectedDays}`,
         ),
-        api.get(`/rag/analytics/gaps?user_id=${user!.id}&days=${selectedDays}`),
+        api.get(
+          `/rag/analytics/queries?user_id=${queryUserId}&days=${selectedDays}&limit=${limit}&offset=${offset}`,
+        ),
       ]);
       setSummary(summaryRes.data ?? null);
-      setGapData(gapsRes.data ?? null);
+      setQueries(queriesRes.data?.items ?? []);
+      setTotalQueries(queriesRes.data?.total ?? 0);
     } catch (err) {
       console.error("Failed to fetch query history:", err);
       setError(true);
@@ -87,13 +101,6 @@ export default function QueryHistory() {
       setLoading(false);
     }
   };
-
-  const recentGaps: RecentGap[] = gapData?.recent_gaps ?? [];
-
-  const paginatedGaps = recentGaps.slice(
-    page * rowsPerPage,
-    page * rowsPerPage + rowsPerPage,
-  );
 
   const statCards = summary
     ? [
@@ -152,36 +159,62 @@ export default function QueryHistory() {
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
-            onClick={() => fetchData(days)}
+            onClick={() => fetchData(days, page * rowsPerPage, rowsPerPage)}
           >
             Retry
           </Button>
         </Paper>
-      ) : recentGaps.length === 0 ? (
+      ) : queries.length === 0 ? (
         <SicsEmptyState
           icon={<HistoryIcon />}
-          title="No gap queries found"
-          description={`No knowledge gap queries were detected in the last ${days} days.`}
+          title="No queries yet"
+          description={`No queries were recorded in the last ${days} days.`}
         />
       ) : (
         <TableContainer component={Paper}>
           <Table>
             <TableHead>
               <TableRow>
+                {isManager && <TableCell>User</TableCell>}
                 <TableCell>Query</TableCell>
-                <TableCell>Gap Reason</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>Confidence</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>Status</TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>Timestamp</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {paginatedGaps.map((gap, idx) => (
-                <TableRow key={idx} hover>
-                  <TableCell sx={{ maxWidth: 480, wordBreak: "break-word" }}>
-                    {gap.query}
+              {queries.map((q) => (
+                <TableRow key={q.id} hover>
+                  {isManager && (
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      {q.username || q.user_id.slice(0, 8) + "..."}
+                    </TableCell>
+                  )}
+                  <TableCell sx={{ maxWidth: 400, wordBreak: "break-word" }}>
+                    {q.query}
                   </TableCell>
-                  <TableCell>{gap.reason}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {new Date(gap.timestamp).toLocaleString()}
+                    {q.confidence != null ? `${(q.confidence * 100).toFixed(1)}%` : "—"}
+                  </TableCell>
+                  <TableCell>
+                    {q.is_gap ? (
+                      <Chip
+                        label={q.gap_reason || "Gap"}
+                        size="small"
+                        color="error"
+                        variant="outlined"
+                      />
+                    ) : (
+                      <Chip
+                        label="OK"
+                        size="small"
+                        color="success"
+                        variant="outlined"
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {q.timestamp ? new Date(q.timestamp).toLocaleString() : "—"}
                   </TableCell>
                 </TableRow>
               ))}
@@ -190,7 +223,7 @@ export default function QueryHistory() {
           <TablePagination
             rowsPerPageOptions={[5, 10, 25]}
             component="div"
-            count={recentGaps.length}
+            count={totalQueries}
             rowsPerPage={rowsPerPage}
             page={page}
             onPageChange={(_, newPage) => setPage(newPage)}
