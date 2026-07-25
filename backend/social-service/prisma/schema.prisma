@@ -26,9 +26,10 @@ model Channel {
 
 // Channel membership - track users in channels
 model ChannelMember {
-  channelId String    @map("channel_id")
-  userId    String    @map("user_id")
-  joinedAt  DateTime  @default(now()) @map("joined_at")
+  channelId    String    @map("channel_id")
+  userId       String    @map("user_id")
+  joinedAt     DateTime  @default(now()) @map("joined_at")
+  lastReadAt   DateTime? @map("last_read_at")
   
   channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
   
@@ -47,6 +48,7 @@ model Conversation {
 model UserConversation {
   userId         String       @map("user_id")
   conversationId String       @map("conversation_id")
+  lastReadAt     DateTime?    @map("last_read_at")
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   
   @@id([userId, conversationId])

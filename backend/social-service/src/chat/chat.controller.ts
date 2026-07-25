@@ -40,6 +40,73 @@ export class ChatController {
     return { online: this.chatGateway.getOnlineUsers() };
   }
 
+  // ============ Mark-as-Read Endpoints ============
+
+  @Post('conversations/:conversationId/read')
+  async markConversationAsRead(
+    @Param('conversationId') conversationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.chatService.markConversationAsRead(user.userId, conversationId);
+  }
+
+  @Post('channels/:channelId/read')
+  async markChannelAsRead(
+    @Param('channelId') channelId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.chatService.markChannelAsRead(user.userId, channelId);
+  }
+
+  // ============ Channel Member Management ============
+
+  @Get('channels/:channelId/members')
+  @SkipThrottle()
+  async getChannelMembers(
+    @Param('channelId') channelId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    try {
+      return await this.chatService.getChannelMembers(channelId);
+    } catch (error) {
+      throw new HttpException(
+        error instanceof Error ? error.message : 'Failed to get members',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  @Post('channels/:channelId/invite')
+  async inviteToChannel(
+    @Param('channelId') channelId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { userId: string },
+  ) {
+    try {
+      return await this.chatService.inviteToChannel(user.userId, channelId, body.userId);
+    } catch (error) {
+      throw new HttpException(
+        error instanceof Error ? error.message : 'Failed to invite user',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  @Post('channels/:channelId/leave')
+  async leaveChannel(
+    @Param('channelId') channelId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    try {
+      return await this.chatService.leaveChannel(user.userId, channelId);
+    } catch (error) {
+      throw new HttpException(
+        error instanceof Error ? error.message : 'Failed to leave channel',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   // ============ Direct Message Endpoints ============
 
   @Get('conversations')
@@ -140,12 +207,8 @@ export class ChatController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     try {
-      // Note: You might want to add a method to get channel details with member list
-      // For now, we return channel metadata
-      return {
-        channelId,
-        message: 'Channel details endpoint - implement as needed',
-      };
+      const members = await this.chatService.getChannelMembers(channelId);
+      return { channelId, members };
     } catch (error) {
       throw new HttpException(
         error instanceof Error
@@ -174,25 +237,6 @@ export class ChatController {
     } catch (error) {
       throw new HttpException(
         error instanceof Error ? error.message : 'Failed to join channel',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-  }
-
-  @Post('channels/:channelId/leave')
-  async leaveChannel(
-    @Param('channelId') channelId: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    try {
-      // Simply remove the user from the channel_member table if exists
-      return {
-        success: true,
-        message: 'Successfully left channel',
-      };
-    } catch (error) {
-      throw new HttpException(
-        error instanceof Error ? error.message : 'Failed to leave channel',
         HttpStatus.BAD_REQUEST,
       );
     }

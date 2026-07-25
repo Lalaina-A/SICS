@@ -23,6 +23,11 @@ import {
   InputAdornment,
   useTheme,
   Alert,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemAvatar,
+  ListItemText,
 } from "@mui/material";
 import { useState, useEffect, useCallback } from "react";
 import AddIcon from "@mui/icons-material/Add";
@@ -31,9 +36,11 @@ import LockIcon from "@mui/icons-material/Lock";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import SearchIcon from "@mui/icons-material/Search";
 import PersonIcon from "@mui/icons-material/Person";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import api from "../api/client";
 import { useAuthStore } from "../store/authStore";
+import UserAvatar from "../components/UserAvatar";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -89,6 +96,17 @@ export default function ChannelsManager() {
   const [creating, setCreating] = useState(false);
   const [nameError, setNameError] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // ── Invite dialog state ────────────────────────────────────────────────────
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteChannelId, setInviteChannelId] = useState<string | null>(null);
+  const [inviteChannelName, setInviteChannelName] = useState("");
+  const [inviteSearch, setInviteSearch] = useState("");
+  const [inviteUsers, setInviteUsers] = useState<any[]>([]);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviting, setInviting] = useState<string | null>(null);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
 
   // ─── Derived ─────────────────────────────────────────────────────────────────
 
@@ -179,6 +197,74 @@ export default function ChannelsManager() {
     setFormPrivate(false);
     setNameError("");
     setCreateError(null);
+  };
+
+  // ─── Invite to channel ────────────────────────────────────────────────────
+
+  const openInviteDialog = (channelId: string, channelName: string) => {
+    setInviteChannelId(channelId);
+    setInviteChannelName(channelName);
+    setInviteSearch("");
+    setInviteUsers([]);
+    setInviteSuccess(null);
+    setInviteError(null);
+    setInviteDialogOpen(true);
+  };
+
+  const closeInviteDialog = () => {
+    setInviteDialogOpen(false);
+    setInviteChannelId(null);
+    setInviteChannelName("");
+    setInviteSearch("");
+    setInviteUsers([]);
+    setInviteSuccess(null);
+    setInviteError(null);
+  };
+
+  const searchUsersForInvite = useCallback(async (query: string) => {
+    if (!query.trim()) {
+      setInviteUsers([]);
+      return;
+    }
+    setInviteLoading(true);
+    try {
+      const res = await api.get("/auth/users");
+      const allUsers = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+      const filtered = allUsers.filter((u: any) =>
+        u.id !== user?.id &&
+        (u.username?.toLowerCase().includes(query.toLowerCase()) ||
+         u.email?.toLowerCase().includes(query.toLowerCase()))
+      );
+      setInviteUsers(filtered);
+    } catch {
+      setInviteUsers([]);
+    } finally {
+      setInviteLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => searchUsersForInvite(inviteSearch), 300);
+    return () => clearTimeout(timer);
+  }, [inviteSearch, searchUsersForInvite]);
+
+  const handleInviteUser = async (targetUserId: string) => {
+    if (!inviteChannelId) return;
+    setInviting(targetUserId);
+    setInviteError(null);
+    setInviteSuccess(null);
+    try {
+      await api.post(`/social/chat/channels/${inviteChannelId}/invite`, { userId: targetUserId });
+      const invitedUser = inviteUsers.find((u: any) => u.id === targetUserId);
+      setInviteSuccess(`${invitedUser?.username ?? 'User'} has been added to the channel.`);
+      setInviteUsers(prev => prev.filter((u: any) => u.id !== targetUserId));
+      await fetchChannels();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message ?? err?.response?.data?.detail ?? 'Failed to invite user.';
+      setInviteError(String(msg));
+    } finally {
+      setInviting(null);
+    }
   };
 
   // ─── Render helpers ───────────────────────────────────────────────────────────
@@ -582,7 +668,24 @@ export default function ChannelsManager() {
                   )}
 
                   {/* Actions row */}
-                  <Stack direction="row" justifyContent="flex-end">
+                  <Stack direction="row" justifyContent="flex-end" gap={1}>
+                    {joined && channel.is_private && (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<PersonAddIcon sx={{ fontSize: '1rem !important' }} />}
+                        onClick={() => openInviteDialog(channel.id, channel.name)}
+                        sx={{
+                          borderRadius: "8px",
+                          textTransform: "none",
+                          fontWeight: 600,
+                          fontSize: "0.8rem",
+                          px: 2,
+                        }}
+                      >
+                        Invite
+                      </Button>
+                    )}
                     {renderJoinButton(channel)}
                   </Stack>
                 </CardContent>
@@ -751,6 +854,113 @@ export default function ChannelsManager() {
             ) : (
               "Create Channel"
             )}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Invite Member Dialog ────────────────────────────────────────────── */}
+      <Dialog
+        open={inviteDialogOpen}
+        onClose={closeInviteDialog}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: "20px", p: 0.5 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, fontSize: "1.25rem", pb: 0.5 }}>
+          Invite to {inviteChannelName}
+        </DialogTitle>
+        <DialogContent sx={{ pt: 2 }}>
+          <Stack gap={2}>
+            <TextField
+              fullWidth
+              placeholder="Search by username or email…"
+              value={inviteSearch}
+              onChange={(e) => setInviteSearch(e.target.value)}
+              size="small"
+              autoFocus
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                  </InputAdornment>
+                ),
+                sx: { borderRadius: "10px" },
+              }}
+            />
+
+            {inviteSuccess && (
+              <Alert severity="success" sx={{ borderRadius: "10px" }}>{inviteSuccess}</Alert>
+            )}
+            {inviteError && (
+              <Alert severity="error" sx={{ borderRadius: "10px" }}>{inviteError}</Alert>
+            )}
+
+            {inviteLoading ? (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+                <CircularProgress size={24} />
+              </Box>
+            ) : inviteUsers.length === 0 ? (
+              <Box sx={{ textAlign: "center", py: 3, opacity: 0.5 }}>
+                <Typography variant="body2">
+                  {inviteSearch ? "No users found" : "Type to search users"}
+                </Typography>
+              </Box>
+            ) : (
+              <List dense disablePadding sx={{ maxHeight: 300, overflowY: "auto" }}>
+                {inviteUsers.map((u: any) => (
+                  <ListItem
+                    key={u.id}
+                    disablePadding
+                    secondaryAction={
+                      <Button
+                        variant="contained"
+                        size="small"
+                        disabled={inviting === u.id}
+                        onClick={() => handleInviteUser(u.id)}
+                        sx={{
+                          borderRadius: "8px",
+                          textTransform: "none",
+                          fontWeight: 600,
+                          fontSize: "0.75rem",
+                          minWidth: 70,
+                        }}
+                      >
+                        {inviting === u.id ? (
+                          <CircularProgress size={14} color="inherit" />
+                        ) : (
+                          "Invite"
+                        )}
+                      </Button>
+                    }
+                  >
+                    <ListItemButton sx={{ borderRadius: "10px" }}>
+                      <ListItemAvatar sx={{ minWidth: 40 }}>
+                        <UserAvatar
+                          src={u.avatar_url}
+                          username={u.username}
+                          size={32}
+                          sx={{ bgcolor: theme.palette.primary.main }}
+                        />
+                      </ListItemAvatar>
+                      <ListItemText
+                        primary={u.username}
+                        secondary={u.role}
+                        primaryTypographyProps={{ fontWeight: 500, fontSize: "0.9rem" }}
+                        secondaryTypographyProps={{ fontSize: "0.7rem" }}
+                      />
+                    </ListItemButton>
+                  </ListItem>
+                ))}
+              </List>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button
+            onClick={closeInviteDialog}
+            sx={{ borderRadius: "10px", textTransform: "none", color: "text.secondary" }}
+          >
+            Close
           </Button>
         </DialogActions>
       </Dialog>

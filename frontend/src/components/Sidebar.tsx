@@ -17,8 +17,9 @@ import {
   DialogContentText,
   DialogActions,
   Button,
+  Badge,
 } from "@mui/material";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
@@ -36,6 +37,7 @@ import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuthStore } from "../store/authStore";
+import api from "../api/client";
 import UserAvatar from "./UserAvatar";
 
 const drawerWidth = 280;
@@ -55,6 +57,50 @@ export const Sidebar = ({
   const { user, logout } = useAuthStore();
   const isOpen = open !== undefined ? open : true;
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Poll unread counts every 30 seconds
+  const fetchUnreadCounts = useCallback(async () => {
+    try {
+      const [convsRes, channelsRes] = await Promise.allSettled([
+        api.get('/social/chat/conversations'),
+        api.get('/social/chat/channels'),
+      ]);
+      let total = 0;
+      if (convsRes.status === 'fulfilled') {
+        const convs = convsRes.value.data;
+        if (Array.isArray(convs)) {
+          total += convs.reduce((sum: number, c: any) => sum + (c.unread_count ?? 0), 0);
+        }
+      }
+      if (channelsRes.status === 'fulfilled') {
+        const chans = channelsRes.value.data;
+        if (Array.isArray(chans)) {
+          total += chans.reduce((sum: number, c: any) => sum + (c.unread_count ?? 0), 0);
+        }
+      }
+      setUnreadCount(total);
+    } catch {
+      // silently fail
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadCounts();
+    const interval = setInterval(fetchUnreadCounts, 30000);
+    // Listen for instant updates from ChatPage (debounced to let backend mark-as-read finish)
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const handler = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(fetchUnreadCounts, 500);
+    };
+    window.addEventListener('unread-changed', handler);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('unread-changed', handler);
+      if (debounceTimer) clearTimeout(debounceTimer);
+    };
+  }, [fetchUnreadCounts]);
 
   const handleOpenLogoutDialog = () => setLogoutDialogOpen(true);
   const handleCloseLogoutDialog = () => setLogoutDialogOpen(false);
@@ -277,7 +323,13 @@ export const Sidebar = ({
                   justifyContent: "center",
                 }}
               >
-                {item.icon}
+                {item.path === '/chat' && unreadCount > 0 ? (
+                  <Badge badgeContent={unreadCount} color="error" max={99} sx={{ '& .MuiBadge-badge': { fontSize: '0.65rem', height: 16, minWidth: 16 } }}>
+                    {item.icon}
+                  </Badge>
+                ) : (
+                  item.icon
+                )}
               </ListItemIcon>
               {isOpen && (
                 <ListItemText

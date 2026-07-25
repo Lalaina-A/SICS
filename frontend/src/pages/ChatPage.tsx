@@ -24,9 +24,10 @@ import {
   DialogActions,
   CircularProgress,
   Divider,
+  Alert,
 } from '@mui/material'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import ChatIcon from '@mui/icons-material/Chat'
 import SendIcon from '@mui/icons-material/Send'
 import SearchIcon from '@mui/icons-material/Search'
@@ -35,6 +36,7 @@ import GroupIcon from '@mui/icons-material/Group'
 import PersonIcon from '@mui/icons-material/Person'
 import AddIcon from '@mui/icons-material/Add'
 import LockIcon from '@mui/icons-material/Lock'
+import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import io, { Socket } from 'socket.io-client'
 import api from '../api/client'
 import { useAuthStore } from '../store/authStore'
@@ -79,6 +81,7 @@ interface Conversation {
   id: string
   participants: Participant[]
   messages: Message[]
+  unread_count?: number
 }
 
 interface Channel {
@@ -88,6 +91,7 @@ interface Channel {
   is_private: boolean
   clearance_required: number
   members: Array<{ id: number; username: string }>
+  unread_count?: number
 }
 
 interface ApiUser {
@@ -113,6 +117,7 @@ const CLEARANCE_COLORS: Record<number, string> = {
 const ChatPage = () => {
   const theme = useTheme()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user: currentUser, accessToken } = useAuthStore()
 
   // ── Data state ──────────────────────────────────────────────────────────────
@@ -137,6 +142,15 @@ const ChatPage = () => {
   
     const [selectedNewUserId, setSelectedNewUserId] = useState<string | null>(null)
   const [creatingDm, setCreatingDm] = useState(false)
+
+  // ── Channel invite dialog ──────────────────────────────────────────────────
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false)
+  const [inviteSearch, setInviteSearch] = useState('')
+  const [inviteUsers, setInviteUsers] = useState<ApiUser[]>([])
+  const [inviteLoading, setInviteLoading] = useState(false)
+  const [invitingUserId, setInvitingUserId] = useState<string | null>(null)
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null)
+  const [inviteError, setInviteError] = useState<string | null>(null)
 
   // ── Socket ──────────────────────────────────────────────────────────────────
   const [socket, setSocket] = useState<Socket | null>(null)
@@ -190,6 +204,15 @@ const ChatPage = () => {
   // Keep refs in sync
   useEffect(() => { activeConversationIdRef.current = activeConversationId }, [activeConversationId])
   useEffect(() => { activeChannelIdRef.current = activeChannelId }, [activeChannelId])
+
+  // ─── Notify sidebar of unread count changes ───────────────────────────────────
+
+  const notifyUnreadChanged = useCallback(() => {
+    // setTimeout(0) to run after React flushes the state update
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('unread-changed'))
+    }, 0)
+  }, [])
 
   // ─── Initial data fetch ──────────────────────────────────────────────────────
 
@@ -265,6 +288,30 @@ const ChatPage = () => {
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ─── Deep-link: auto-open conversation from ?user= param ──────────────────────
+
+  useEffect(() => {
+    const targetUserId = searchParams.get('user')
+    if (!targetUserId || conversations.length === 0 || !currentUser) return
+
+    // Find existing conversation with this user
+    const existing = conversations.find(c =>
+      c.participants.some(p => getParticipantId(p) === targetUserId) &&
+      c.participants.some(p => getParticipantId(p) === String(currentUser.id))
+    )
+
+    if (existing) {
+      selectConversation(existing.id)
+    } else {
+      // No conversation yet — open the new DM dialog pre-selected
+      setSelectedNewUserId(targetUserId)
+      setDmDialogOpen(true)
+    }
+
+    // Clear the param so it doesn't re-trigger
+    setSearchParams({}, { replace: true })
+  }, [searchParams, conversations, currentUser, setSearchParams]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ─── new_message handler (re-registered when active chat changes) ─────────────
 
   useEffect(() => {
@@ -287,6 +334,24 @@ const ChatPage = () => {
           if (prev.some(m => m.id === msg.id)) return prev
           return [...prev, msg]
         })
+      } else {
+        // Message for an inactive conversation/channel — increment unread count
+        if (msg.conversation_id) {
+          setConversations(prev => prev.map(c =>
+            c.id === msg.conversation_id ? { ...c, unread_count: (c.unread_count ?? 0) + 1 } : c
+          ))
+        } else if (msg.channel_id) {
+          setChannels(prev => prev.map(c =>
+            c.id === msg.channel_id ? { ...c, unread_count: (c.unread_count ?? 0) + 1 } : c
+          ))
+        }
+        notifyUnreadChanged()
+        // Browser notification if tab is not focused
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+          const senderName = msg.username || 'Someone'
+          const preview = msg.content.length > 60 ? msg.content.slice(0, 60) + '…' : msg.content
+          new Notification(`${senderName} — SICS Chat`, { body: preview, icon: '/favicon.ico' })
+        }
       }
     }
 
@@ -300,6 +365,14 @@ const ChatPage = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // ─── Browser notifications ───────────────────────────────────────────────────
+
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission()
+    }
+  }, [])
+
   // ─── Conversation selection ──────────────────────────────────────────────────
 
   const selectConversation = useCallback(async (convId: string) => {
@@ -308,6 +381,11 @@ const ChatPage = () => {
     setMessages([])
     setTypingUsers(new Set())
     setMessagesLoading(true)
+    // Clear unread count immediately in local state
+    setConversations(prev => prev.map(c => c.id === convId ? { ...c, unread_count: 0 } : c))
+    notifyUnreadChanged()
+    // Mark as read on backend (fire-and-forget)
+    api.post(`/social/chat/conversations/${convId}/read`).catch(() => {})
     try {
       socket?.emit('join_conversation', { conversationId: convId })
       const res = await api.get(`/social/chat/${convId}/messages`, { params: { limit: 50 } })
@@ -318,7 +396,7 @@ const ChatPage = () => {
     } finally {
       setMessagesLoading(false)
     }
-  }, [socket, normalizeMessage])
+  }, [socket, normalizeMessage, notifyUnreadChanged])
 
   // ─── Channel selection ────────────────────────────────────────────────────────
 
@@ -328,6 +406,11 @@ const ChatPage = () => {
     setMessages([])
     setTypingUsers(new Set())
     setMessagesLoading(true)
+    // Clear unread count immediately in local state
+    setChannels(prev => prev.map(c => c.id === channelId ? { ...c, unread_count: 0 } : c))
+    notifyUnreadChanged()
+    // Mark as read on backend (fire-and-forget)
+    api.post(`/social/chat/channels/${channelId}/read`).catch(() => {})
     try {
       socket?.emit('join_channel', { channelId })
       const res = await api.get(`/social/chat/channels/${channelId}/messages`, { params: { limit: 50 } })
@@ -338,7 +421,7 @@ const ChatPage = () => {
     } finally {
       setMessagesLoading(false)
     }
-  }, [socket, normalizeMessage])
+  }, [socket, normalizeMessage, notifyUnreadChanged])
 
   // ─── Send message ─────────────────────────────────────────────────────────────
 
@@ -420,6 +503,69 @@ const ChatPage = () => {
     setDmDialogOpen(false)
     setSelectedNewUserId(null)
     setDmDialogSearch('')
+  }
+
+  // ─── Channel invite handlers ───────────────────────────────────────────────
+
+  const openInviteDialog = () => {
+    setInviteSearch('')
+    setInviteUsers([])
+    setInviteSuccess(null)
+    setInviteError(null)
+    setInviteDialogOpen(true)
+  }
+
+  const closeInviteDialog = () => {
+    setInviteDialogOpen(false)
+    setInviteSearch('')
+    setInviteUsers([])
+    setInviteSuccess(null)
+    setInviteError(null)
+  }
+
+  useEffect(() => {
+    if (!inviteDialogOpen || !inviteSearch.trim()) {
+      setInviteUsers([])
+      return
+    }
+    const timer = setTimeout(async () => {
+      setInviteLoading(true)
+      try {
+        const res = await api.get('/auth/users')
+        const allUsers = Array.isArray(res.data) ? res.data : (res.data?.data ?? [])
+        const filtered = allUsers.filter((u: any) =>
+          u.id !== String(currentUser?.id) &&
+          (u.username?.toLowerCase().includes(inviteSearch.toLowerCase()) ||
+           u.email?.toLowerCase().includes(inviteSearch.toLowerCase()))
+        )
+        setInviteUsers(filtered)
+      } catch {
+        setInviteUsers([])
+      } finally {
+        setInviteLoading(false)
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [inviteSearch, inviteDialogOpen, currentUser?.id])
+
+  const handleInviteUser = async (targetUserId: string) => {
+    if (!activeChannelId) return
+    setInvitingUserId(targetUserId)
+    setInviteError(null)
+    setInviteSuccess(null)
+    try {
+      await api.post(`/social/chat/channels/${activeChannelId}/invite`, { userId: targetUserId })
+      const invitedUser = inviteUsers.find(u => u.id === targetUserId)
+      setInviteSuccess(`${invitedUser?.username ?? 'User'} has been added to the channel.`)
+      setInviteUsers(prev => prev.filter(u => u.id !== targetUserId))
+      // Refresh channel data
+      fetchInitialData()
+    } catch (err: any) {
+      const msg = err?.response?.data?.message ?? err?.response?.data?.detail ?? 'Failed to invite user.'
+      setInviteError(String(msg))
+    } finally {
+      setInvitingUserId(null)
+    }
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -625,15 +771,36 @@ const ChatPage = () => {
                         </Badge>
                       </ListItemAvatar>
                       <ListItemText
-                        primary={other?.username ?? 'Unknown'}
+                        primary={
+                          <Stack direction="row" alignItems="center" gap={1}>
+                            <Typography
+                              variant="body2"
+                              fontWeight={(conv.unread_count ?? 0) > 0 ? 700 : 500}
+                              noWrap
+                              sx={{ fontSize: '0.95rem' }}
+                            >
+                              {other?.username ?? 'Unknown'}
+                            </Typography>
+                          </Stack>
+                        }
                         secondary={preview}
-                        primaryTypographyProps={{
-                          fontWeight: activeConversationId === conv.id ? 700 : 500,
-                          fontSize: '0.95rem',
-                          noWrap: true,
-                        }}
                         secondaryTypographyProps={{ fontSize: '0.75rem', noWrap: true }}
                       />
+                      {(conv.unread_count ?? 0) > 0 && (
+                        <Badge
+                          badgeContent={conv.unread_count}
+                          color="primary"
+                          sx={{
+                            mr: 1,
+                            '& .MuiBadge-badge': {
+                              fontSize: '0.65rem',
+                              height: 18,
+                              minWidth: 18,
+                              fontWeight: 700,
+                            },
+                          }}
+                        />
+                      )}
                     </ListItemButton>
                   </ListItem>
                 )
@@ -663,11 +830,11 @@ const ChatPage = () => {
                         {channel.is_private ? <LockIcon fontSize="small" /> : <GroupIcon fontSize="small" />}
                       </UserAvatar>
                     </ListItemAvatar>
-                    <Box sx={{ flex: 1, overflow: 'hidden' }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Stack direction="row" alignItems="center" gap={0.75} sx={{ mb: 0.25 }}>
                         <Typography
                           variant="body2"
-                          fontWeight={activeChannelId === channel.id ? 700 : 500}
+                          fontWeight={(channel.unread_count ?? 0) > 0 ? 700 : 500}
                           noWrap
                           sx={{ fontSize: '0.95rem', flex: 1, minWidth: 0 }}
                         >
@@ -693,6 +860,21 @@ const ChatPage = () => {
                         {channel.members?.length ?? 0} member{(channel.members?.length ?? 0) !== 1 ? 's' : ''}
                       </Typography>
                     </Box>
+                    {(channel.unread_count ?? 0) > 0 && (
+                      <Badge
+                        badgeContent={channel.unread_count}
+                        color="primary"
+                        sx={{
+                          mr: 1,
+                          '& .MuiBadge-badge': {
+                            fontSize: '0.65rem',
+                            height: 18,
+                            minWidth: 18,
+                            fontWeight: 700,
+                          },
+                        }}
+                      />
+                    )}
                   </ListItemButton>
                 </ListItem>
               ))
@@ -788,6 +970,17 @@ const ChatPage = () => {
                     color: '#fff',
                   }}
                 />
+              )}
+              {activeChannelId && activeChannelObj?.is_private && (
+                <Tooltip title="Invite member">
+                  <IconButton
+                    size="small"
+                    onClick={openInviteDialog}
+                    sx={{ color: 'text.secondary' }}
+                  >
+                    <PersonAddIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               )}
             </Box>
 
@@ -1091,6 +1284,86 @@ const ChatPage = () => {
             sx={{ borderRadius: '10px', fontWeight: 600, textTransform: 'none', minWidth: 100 }}
           >
             {creatingDm ? <CircularProgress size={18} color="inherit" /> : 'Start Chat'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Channel Invite Dialog ────────────────────────────────────────────── */}
+      <Dialog
+        open={inviteDialogOpen}
+        onClose={closeInviteDialog}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: '20px' } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>
+          Invite to {activeChannelObj?.name ?? 'channel'}
+        </DialogTitle>
+        <DialogContent sx={{ pt: 1 }}>
+          <TextField
+            fullWidth
+            placeholder="Search by username or email…"
+            value={inviteSearch}
+            onChange={e => setInviteSearch(e.target.value)}
+            size="small"
+            autoFocus
+            sx={{ mb: 2 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                </InputAdornment>
+              ),
+              sx: { borderRadius: '10px' },
+            }}
+          />
+          {inviteSuccess && <Alert severity="success" sx={{ mb: 1, borderRadius: '10px' }}>{inviteSuccess}</Alert>}
+          {inviteError && <Alert severity="error" sx={{ mb: 1, borderRadius: '10px' }}>{inviteError}</Alert>}
+          {inviteLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : inviteUsers.length === 0 ? (
+            <Box sx={{ textAlign: 'center', py: 3, opacity: 0.5 }}>
+              <Typography variant="body2">{inviteSearch ? 'No users found' : 'Type to search users'}</Typography>
+            </Box>
+          ) : (
+            <List dense disablePadding sx={{ maxHeight: 300, overflowY: 'auto' }}>
+              {inviteUsers.map(u => (
+                <ListItem
+                  key={u.id}
+                  disablePadding
+                  secondaryAction={
+                    <Button
+                      variant="contained"
+                      size="small"
+                      disabled={invitingUserId === u.id}
+                      onClick={() => handleInviteUser(u.id)}
+                      sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600, fontSize: '0.75rem', minWidth: 70 }}
+                    >
+                      {invitingUserId === u.id ? <CircularProgress size={14} color="inherit" /> : 'Invite'}
+                    </Button>
+                  }
+                >
+                  <ListItemButton sx={{ borderRadius: '10px' }}>
+                    <ListItemAvatar sx={{ minWidth: 40 }}>
+                      <UserAvatar src={u.avatar_url} username={u.username} size={32} sx={{ bgcolor: theme.palette.primary.main }} />
+                    </ListItemAvatar>
+                    <ListItemText
+                      primary={u.username}
+                      secondary={u.role}
+                      primaryTypographyProps={{ fontWeight: 500, fontSize: '0.9rem' }}
+                      secondaryTypographyProps={{ fontSize: '0.7rem' }}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={closeInviteDialog} sx={{ borderRadius: '10px', textTransform: 'none', color: 'text.secondary' }}>
+            Close
           </Button>
         </DialogActions>
       </Dialog>

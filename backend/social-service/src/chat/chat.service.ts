@@ -27,7 +27,7 @@ export class ChatService {
   }
 
   async getUserConversations(userId: string) {
-    return this.prisma.conversation.findMany({
+    const conversations = await this.prisma.conversation.findMany({
       where: {
         participants: {
           some: { userId },
@@ -41,6 +41,33 @@ export class ChatService {
         },
       },
     });
+
+    // Calculate unread counts per conversation
+    const convsWithUnread = await Promise.all(
+      conversations.map(async (conv) => {
+        const participant = await this.prisma.userConversation.findUnique({
+          where: {
+            userId_conversationId: {
+              userId,
+              conversationId: conv.id,
+            },
+          },
+        });
+
+        const lastReadAt = participant?.lastReadAt;
+        const unreadCount = await this.prisma.message.count({
+          where: {
+            conversationId: conv.id,
+            senderId: { not: userId },
+            ...(lastReadAt ? { sent_at: { gt: lastReadAt } } : {}),
+          },
+        });
+
+        return { ...conv, unread_count: unreadCount };
+      }),
+    );
+
+    return convsWithUnread;
   }
 
   async sendDirectMessage(
@@ -127,17 +154,14 @@ export class ChatService {
   async listChannels(userId: string, clearance_level: number) {
     if (!userId) throw new ForbiddenException('Not authenticated');
 
-    // Return public channels the user's clearance level permits, plus channels user is in
     const channels = await this.prisma.channel.findMany({
       where: {
         OR: [
-          // Channels user is already a member of
           {
             members: {
               some: { userId },
             },
           },
-          // Public channels user's clearance permits
           {
             AND: [
               { is_private: false },
@@ -151,7 +175,31 @@ export class ChatService {
       },
     });
 
-    return channels;
+    // Calculate unread counts for channels user is a member of
+    const channelsWithUnread = await Promise.all(
+      channels.map(async (channel) => {
+        const member = await this.prisma.channelMember.findUnique({
+          where: {
+            channelId_userId: { channelId: channel.id, userId },
+          },
+        });
+
+        if (!member) return { ...channel, unread_count: 0 };
+
+        const lastReadAt = member.lastReadAt;
+        const unreadCount = await this.prisma.message.count({
+          where: {
+            channelId: channel.id,
+            senderId: { not: userId },
+            ...(lastReadAt ? { sent_at: { gt: lastReadAt } } : {}),
+          },
+        });
+
+        return { ...channel, unread_count: unreadCount };
+      }),
+    );
+
+    return channelsWithUnread;
   }
 
   async joinChannel(userId: string, channelId: string, clearance_level: number) {
@@ -259,5 +307,110 @@ export class ChatService {
 
   async getMessages(conversationId: string, userId: string, limit = 50) {
     return this.getDirectMessages(conversationId, userId, limit);
+  }
+
+  // ══════════ MARK-AS-READ METHODS ══════════
+
+  async markConversationAsRead(userId: string, conversationId: string) {
+    const isParticipant = await this.prisma.userConversation.findUnique({
+      where: {
+        userId_conversationId: { userId, conversationId },
+      },
+    });
+
+    if (!isParticipant) {
+      throw new BadRequestException('You are not in this conversation');
+    }
+
+    await this.prisma.userConversation.update({
+      where: {
+        userId_conversationId: { userId, conversationId },
+      },
+      data: { lastReadAt: new Date() },
+    });
+
+    return { success: true };
+  }
+
+  async markChannelAsRead(userId: string, channelId: string) {
+    const member = await this.prisma.channelMember.findUnique({
+      where: {
+        channelId_userId: { channelId, userId },
+      },
+    });
+
+    if (!member) {
+      throw new BadRequestException('You are not a member of this channel');
+    }
+
+    await this.prisma.channelMember.update({
+      where: {
+        channelId_userId: { channelId, userId },
+      },
+      data: { lastReadAt: new Date() },
+    });
+
+    return { success: true };
+  }
+
+  // ══════════ CHANNEL MEMBER MANAGEMENT ══════════
+
+  async getChannelMembers(channelId: string) {
+    const channel = await this.prisma.channel.findUnique({
+      where: { id: channelId },
+    });
+    if (!channel) throw new NotFoundException('Channel not found');
+
+    return this.prisma.channelMember.findMany({
+      where: { channelId },
+      include: {
+        channel: false,
+      },
+    });
+  }
+
+  async inviteToChannel(inviterId: string, channelId: string, targetUserId: string) {
+    const channel = await this.prisma.channel.findUnique({
+      where: { id: channelId },
+    });
+    if (!channel) throw new NotFoundException('Channel not found');
+
+    // Verify inviter is a member
+    const inviter = await this.prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId: inviterId } },
+    });
+    if (!inviter) {
+      throw new ForbiddenException('You are not a member of this channel');
+    }
+
+    // Check if target is already a member
+    const existing = await this.prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId: targetUserId } },
+    });
+    if (existing) {
+      throw new BadRequestException('User is already a member of this channel');
+    }
+
+    // Add the user directly
+    const member = await this.prisma.channelMember.create({
+      data: { channelId, userId: targetUserId },
+    });
+
+    return { success: true, member };
+  }
+
+  async leaveChannel(userId: string, channelId: string) {
+    const member = await this.prisma.channelMember.findUnique({
+      where: { channelId_userId: { channelId, userId } },
+    });
+    if (!member) {
+      throw new BadRequestException('You are not a member of this channel');
+    }
+
+    await this.prisma.channelMember.delete({
+      where: { channelId_userId: { channelId, userId } },
+    });
+
+    return { success: true };
   }
 }
