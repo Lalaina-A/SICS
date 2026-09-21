@@ -1,0 +1,45 @@
+{
+  "logins": [
+    {
+      "clearance": 1,
+      "username": "demo_user",
+      "role": "USER",
+      "login_status": 200,
+      "requires2FA": null,
+      "jwt_clearance": 1,
+      "jwt_role": "USER",
+      "jwt_userId": "55c826cd-a1d3-422c-be72-78a59839c03d"
+    },
+    {
+      "clearance": 2,
+      "username": "evaln2",
+      "role": "USER",
+      "login_status": 200,
+      "requires2FA": null,
+      "jwt_clearance": 2,
+      "jwt_role": "USER",
+      "jwt_userId": "d3a44726-7d5f-4669-bb97-ca30be58add4"
+    },
+    {
+      "clearance": 3,
+      "username": "demo_manager",
+      "role": "MANAGER",
+      "login_status": 200,
+      "requires2FA": null,
+      "jwt_clearance": 3,
+      "jwt_role": "MANAGER",
+      "jwt_userId": "0327a929-fd8a-4e28-b24f-2f595f8f9b08"
+    },
+    {
+      "clearance": 4,
+      "username": "demo_admin",
+      "role": "ADMIN",
+      "login_status": 200,
+      "requires2FA": null,
+      "jwt_clearance": 4,
+      "jwt_role": "ADMIN",
+      "jwt_userId": "8a4b4e78-5989-4a86-bfd6-f327ece19fa7"
+    }
+  ],
+  "total_calls": 50
+}

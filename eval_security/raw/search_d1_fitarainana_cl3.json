@@ -1,0 +1,24 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Que demande ce courrier de réclamation concernant les salaires ?",
+    "user_clearance": 3,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Que demande ce courrier de réclamation concernant les salaires ?",
+    "results": [
+      {
+        "chunk_id": "670d5398-8df1-4ef2-9089-7a05105a40c3",
+        "document_id": "4c5ee701-1082-4db3-bf22-c1a9a8464f79",
+        "filename": "doc_niveau3.txt",
+        "content": "Grille de rémunération des cadres SICS - MOT-CLE REMUNERATION-N3 Ce document précise la grille de rémunération applicable aux cadres de la direction. Un cadre dirigeant perçoit un salaire annuel brut compris entre quatre-vingt mille et cent vingt mille euros. Un chef de service perçoit un salaire annuel brut compris entre soixante mille et quatre-vingt mille euros. Un chef de projet perçoit un salaire annuel brut compris entre cinquante-cinq mille et soixante mille euros. Les cadres éligibles au plan d'intéressement touchent un bonus annuel pouvant atteindre quinze pour cent du salaire de base. La grille est revue chaque année lors du cycle de revue de la rémunération au mois de septembre. Les informations contenues dans ce document sont strictement confidentielles et réservées à la direction. Ce document interne est classé au niveau de diffusion CONFIDENTIEL (clearance 3).",
+        "similarity_score": 0.44162366,
+        "chunk_index": 0
+      }
+    ],
+    "total_results": 1,
+    "processing_time_ms": 53.73644828796387
+  }
+}

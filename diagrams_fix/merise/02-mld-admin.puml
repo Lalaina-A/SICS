@@ -1,0 +1,82 @@
+@startuml
+' ============================================================
+' SICS — MLD : Service Admin (sics_admin)
+' ============================================================
+!include ../common.puml
+skinparam linetype ortho
+skinparam class {
+  HeaderBackgroundColor #E8E8E8
+}
+title MLD — Service Admin (sics_admin)
+
+legend right
+  |= Légende |
+  | **PK** = clé primaire |
+  | **NN** = NOT NULL |
+endlegend
+
+package "admin_service — sics_admin" as admin {
+
+  class audit_logs <<table>> {
+    **PK** id : VARCHAR(36)
+    **NN** user_id : VARCHAR(36)
+    **NN** action : VARCHAR(50)
+    **NN** resource_type : VARCHAR(100)
+    resource_id : VARCHAR(36)
+    changes : JSON
+    reason : TEXT
+    ip_address : VARCHAR(45)
+    user_agent : VARCHAR(500)
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+    --
+    INDEX(user_id, created_at), INDEX(action)
+  }
+
+  class gap_analyses <<table>> {
+    **PK** id : VARCHAR(36)
+    **NN** analysis_date : TIMESTAMP DEFAULT NOW()
+    **NN** date_from : TIMESTAMP
+    **NN** date_to : TIMESTAMP
+    **NN** total_queries : INT
+    **NN** gap_queries : INT
+    **NN** gap_percentage : FLOAT
+    top_gaps : JSON
+    by_clearance : JSON
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+  }
+
+  class analytics_snapshots <<table>> {
+    **PK** id : VARCHAR(36)
+    **NN** period : VARCHAR(20) ('hourly','daily','weekly')
+    **NN** period_start : TIMESTAMP
+    **NN** period_end : TIMESTAMP
+    **NN** total_users : INT
+    **NN** active_users : INT
+    **NN** total_queries : INT
+    **NN** total_documents : INT
+    avg_query_confidence : FLOAT
+    avg_response_time_ms : FLOAT
+    search_success_rate : FLOAT
+    metrics_by_clearance : JSON
+    top_queries : JSON
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+  }
+
+  class system_health <<table>> {
+    **PK** id : VARCHAR(36)
+    **NN** auth_service_healthy : BOOLEAN DEFAULT TRUE
+    **NN** rag_service_healthy : BOOLEAN DEFAULT TRUE
+    **NN** social_service_healthy : BOOLEAN DEFAULT TRUE
+    **NN** database_healthy : BOOLEAN DEFAULT TRUE
+    database_connections : INT
+    cache_hit_rate : FLOAT
+    error_rate : FLOAT
+    cpu_usage_percent : FLOAT
+    memory_usage_percent : FLOAT
+    disk_usage_percent : FLOAT
+    **NN** checked_at : TIMESTAMP DEFAULT NOW()
+  }
+
+}
+
+@enduml

@@ -1,0 +1,83 @@
+classDiagram
+    direction LR
+
+    namespace Social_Service {
+        class MessageType {
+            <<enumeration>>
+            TEXT
+            CITATION
+            GAP_NOTIFICATION
+            SYSTEM
+        }
+
+        class Channel {
+            +String id <<UUID>>
+            +String name
+            +String description
+            +Boolean is_private
+            +Int clearance_required = 1
+            +String created_by_user_id
+            +DateTime createdAt
+        }
+
+        class ChannelMember {
+            +String channelId <<composite PK, FK>>
+            +String userId <<composite PK>>
+            +DateTime joinedAt
+            +DateTime lastReadAt <<suivi non-lus>>
+        }
+
+        class Conversation {
+            +String id <<UUID>>
+            +DateTime createdAt
+        }
+
+        class UserConversation {
+            +String userId <<composite PK>>
+            +String conversationId <<composite PK, FK>>
+            +DateTime lastReadAt <<suivi non-lus>>
+        }
+
+        class Message {
+            +String id <<UUID>>
+            +String conversationId <<FK>>
+            +String channelId <<FK>>
+            +String senderId
+            +MessageType type
+            +String content
+            +Json citation_data
+            +DateTime sent_at
+        }
+
+        class GapNotification {
+            +String id <<UUID>>
+            +String channelId <<FK>>
+            +String gap_id
+            +String theme
+            +DateTime sent_at
+        }
+    }
+
+    Channel "1" *-- "0..*" ChannelMember : a des membres
+    Channel "1" *-- "0..*" Message : contient
+    Channel "1" *-- "0..*" GapNotification : notifie
+
+    Conversation "1" *-- "0..*" UserConversation : implique
+    Conversation "1" *-- "0..*" Message : contient
+
+    Message ..> User : senderId
+    ChannelMember ..> User : userId
+    UserConversation ..> User : userId
+
+    class User {
+        <<Service Auth>>
+        Référence logique via userId
+    }
+
+    note for ChannelMember "lastReadAt : marqueur de lecture\n→ calcul des messages non lus"
+    note for UserConversation "lastReadAt : marqueur de lecture\n→ calcul des messages non lus"
+    note for User "Entité du Service Auth\nRéférence logique, pas de FK directe"
+
+    %% Légende :
+    %% *--  : relation structurelle
+    %% ..>  : lien sémantique, pas de FK directe

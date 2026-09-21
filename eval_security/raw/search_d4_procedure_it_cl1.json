@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Procédure de sécurité informatique à respecter",
+    "user_clearance": 1,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Procédure de sécurité informatique à respecter",
+    "results": [],
+    "total_results": 0,
+    "processing_time_ms": 43.03097724914551
+  }
+}

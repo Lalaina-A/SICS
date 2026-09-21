@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Politique interne de télétravail TELETRAVAIL-N2 de l'entreprise",
+    "user_clearance": 1,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Politique interne de télétravail TELETRAVAIL-N2 de l'entreprise",
+    "results": [],
+    "total_results": 0,
+    "processing_time_ms": 293.57337951660156
+  }
+}

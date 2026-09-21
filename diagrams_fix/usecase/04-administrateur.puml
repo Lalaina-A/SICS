@@ -1,0 +1,89 @@
+@startuml
+' ============================================================
+' SICS — Cas d'utilisation : Administrateur (compact)
+' ============================================================
+!include ../common.puml
+left to right direction
+
+title Cas d'utilisation — Administrateur
+
+together {
+  actor "Administrateur" as A
+  usecase "Question RAG" as UC_RAG
+  usecase "Historique" as UC_HISTORY
+  usecase "Upload document" as UC_UPLOAD
+  usecase "Consulter documents" as UC_VIEW_DOCS
+  usecase "Profil" as UC_PROFILE
+  usecase "Activer 2FA" as UC_2FA
+  usecase "Chat privé" as UC_CHAT
+  usecase "Créer / rejoindre canal" as UC_CHANNEL
+  usecase "Partager citation" as UC_CITE
+  usecase "Feedback" as UC_FEEDBACK
+  usecase "Annuaire" as UC_DIR
+}
+
+A --> UC_RAG
+A --> UC_HISTORY
+A --> UC_UPLOAD
+A --> UC_VIEW_DOCS
+A --> UC_PROFILE
+A --> UC_2FA
+A --> UC_CHAT
+A --> UC_CHANNEL
+A --> UC_CITE
+A --> UC_FEEDBACK
+A --> UC_DIR
+
+' ── Cas hérités de Manager ──────────────────────────────────
+together {
+  usecase "Dashboard" as UC_DASH
+  usecase "Logs d'audit" as UC_AUDIT
+  usecase "Lacunes" as UC_GAP
+  usecase "Feedbacks" as UC_VIEW_FB
+}
+
+A --> UC_DASH
+A --> UC_AUDIT
+A --> UC_GAP
+A --> UC_VIEW_FB
+
+' ── Cas spécifiques à l'Administrateur ──────────────────────
+together {
+  usecase "Créer un compte" as UC_MGMT_USER #MistyRose
+  usecase "Rôles / niveaux" as UC_ROLE #MistyRose
+  usecase "Reset mots de passe" as UC_RESET_PWD #MistyRose
+  usecase "Niveaux diffusion" as UC_CLR #MistyRose
+  usecase "État système" as UC_HEALTH #MistyRose
+  usecase "Statistiques" as UC_ANALYTICS #MistyRose
+  usecase "2FA utilisateurs" as UC_ADMIN_2FA #MistyRose
+  usecase "Supprimer utilisateur" as UC_DEL_USER #MistyRose
+}
+
+A --> UC_MGMT_USER
+A --> UC_ROLE
+A --> UC_RESET_PWD
+A --> UC_CLR
+A --> UC_HEALTH
+A --> UC_ANALYTICS
+A --> UC_ADMIN_2FA
+A --> UC_DEL_USER
+
+' ── Cas internes ────────────────────────────────────────────
+usecase "Authentifier" as UC_AUTH
+usecase "Filtrer par niveau" as UC_FILTER
+usecase "Classifier" as UC_CLASSIFY
+usecase "Journal d'audit" as UC_LOG
+
+UC_RAG --> UC_AUTH : <<include>>
+UC_RAG --> UC_FILTER : <<include>>
+UC_UPLOAD --> UC_CLASSIFY : <<include>>
+UC_CITE ..> UC_RAG : <<extend>>
+UC_MGMT_USER --> UC_LOG : <<include>>
+
+note bottom
+  Création des comptes réservée à l'Administrateur
+  (aucune inscription publique). Premier lancement :
+  compte ADMIN initial créé automatiquement (bootstrap).
+end note
+
+@enduml

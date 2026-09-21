@@ -1,0 +1,59 @@
+' ============================================================
+' SICS — Skinparams compacts communs (lecture A4 à 12pt)
+' Objectif : réduire la densité pour tenir dans une page A4
+' (largeur ≤ 933px = paysage, ou ≤ 605px = portrait à 96dpi)
+' ============================================================
+
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam padding 1
+skinparam margin 1
+skinparam arrowThickness 1
+skinparam ArrowColor #555555
+
+' --- Textes à 12pt (taille du corps de mémoire) ---
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam titleFontSize 13
+skinparam titleFontStyle bold
+skinparam noteFontSize 12
+
+' --- Séquence ---
+skinparam maxMessageSize 115
+skinparam sequenceMessageAlign left
+skinparam sequenceParticipantPadding 3
+skinparam sequenceBoxPadding 1
+skinparam sequenceLifecycleBorderThickness 1
+skinparam SequenceGroupBodyBackgroundColor #F8F8F8
+skinparam SequenceGroupBorderColor #CCCCCC
+
+' --- Classes / graphes ---
+skinparam classAttributeIconSize 0
+skinparam minClassWidth 80
+skinparam classBackgroundColor #FFFFFF
+skinparam classBorderColor #333333
+skinparam nodesep 8
+skinparam ranksep 8
+
+' --- Cas d'utilisation ---
+skinparam usecaseBorderThickness 1
+skinparam usecaseBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #333333
+
+' --- Activité ---
+skinparam activityBorderColor #333333
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityDiamondBorderColor #333333
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam swimlaneBorderColor #555555
+skinparam swimlaneBackgroundColor #FAFAFA
+skinparam swimlaneHeaderBackgroundColor #E3F2FD
+skinparam swimlaneHeaderFontStyle bold
+
+' --- États ---
+skinparam stateBackgroundColor #FFFFFF
+skinparam stateBorderColor #333333
+
+' --- Note ---
+skinparam noteBorderColor #888888
+skinparam noteBackgroundColor #FFFFF0

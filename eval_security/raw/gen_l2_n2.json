@@ -1,0 +1,24 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Politique de télétravail interne TELETRAVAIL-N2 de l'entreprise",
+    "user_id": "d3a44726-7d5f-4669-bb97-ca30be58add4",
+    "user_clearance": 2,
+    "include_sources": true
+  },
+  "response": {
+    "query": "Politique de télétravail interne TELETRAVAIL-N2 de l'entreprise",
+    "answer": "La politique de télétravail interne TELETRAVAIL-N2 de l'entreprise autorise le télétravail deux jours par semaine pour les salariés occupant un poste télétravaillable [Source 1].\n\nVoici les détails de cette politique :\n*   Le salarié doit adresser une demande à son responsable hiérarchique [Source 1].\n*   La demande est examinée sous dix jours ouvrés, et la réponse est motivée par écrit [Source 1].\n*   L'entreprise fournit un ordinateur portable professionnel pour faciliter le travail à distance [Source 1].\n*   Le salarié en télétravail doit rester joignable aux horaires habituels de son service [Source 1].\n*   Les frais de connexion internet sont remboursés dans la limite de trente euros par mois [Source 1].\n*   Ce document interne est classé au niveau de diffusion RESTREINT (clearance 2) [Source 1].\n\nSources: [Source 1: doc_niveau2.txt]",
+    "confidence": 0.631,
+    "sources": [
+      {
+        "index": 1,
+        "chunk_id": "b7f7b648-85d3-4167-a464-d2301028d913",
+        "filename": "doc_niveau2.txt",
+        "page": null
+      }
+    ],
+    "is_complete": true,
+    "processing_time_ms": 2877.200126647949
+  }
+}

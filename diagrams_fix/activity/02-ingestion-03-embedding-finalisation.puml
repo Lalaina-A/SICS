@@ -1,0 +1,19 @@
+@startuml
+' ============================================================
+' SICS — Activité : Ingestion (3/3) — Embedding & Finalisation
+' ============================================================
+!include ../common.puml
+title Ingestion de Document (3/3) — Embedding et indexation
+
+start
+repeat :Encode un lot de 64 chunks\n(384 dim);
+  :Upsert Qdrant + INSERT PG;
+repeat while (chunks restants ?) is (oui) not (non)
+:UPDATE documents\n(status=completed);
+:Cleanup /tmp/rag-uploads/;
+partition "Frontend" {
+  :Polling → status=completed;
+  :Afficher "Document indexé";
+}
+stop
+@enduml

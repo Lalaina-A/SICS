@@ -1,0 +1,32 @@
+@startuml
+' ============================================================
+' SICS — États : Cycle de vie du document
+' ============================================================
+!include ../common.puml
+title Cycle de vie d'un Document
+
+[*] --> Uploaded
+Uploaded --> Extracting : début pipeline
+Extracting --> Chunking
+Chunking --> Embedding
+Embedding --> Indexing
+Indexing --> Completed
+Extracting --> Failed : erreur Docling
+Chunking --> Failed : chunk vide
+Embedding --> Failed : API embedding
+Indexing --> Failed : Qdrant down
+Failed --> Extracting : re-tentative (retry)
+Failed --> Uploaded : re-upload
+Completed --> [*]
+
+state "ClearanceUpdate" as CL {
+  Completed : vérification niveau\nde diffusion (RLAC)
+  Completed --> CL : admin modifie\nclearance
+  CL --> Completed : ré-indexation\n(niveaux mis à jour)
+}
+
+note bottom of Completed
+  état stable ; tout changement
+  de clearance relance une ré-indexation.
+end note
+@enduml

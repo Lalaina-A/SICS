@@ -1,0 +1,33 @@
+@startuml
+' ============================================================
+' SICS — Séquence 01 (1/5) : Bootstrap du premier admin
+' ============================================================
+!include ../common.puml
+title Provisionnement (1/2) — Bootstrap ADMIN au premier lancement
+
+autonumber
+
+participant "Auth Service" as AUTH #LightGreen
+database "PostgreSQL" as PG #LightSteelBlue
+
+note over AUTH #FFFACD
+  Exécuté au démarrage du service (script
+  bootstrap-admin) si les variables d'environnement
+  sont renseignées.
+end note
+
+AUTH -> AUTH : lire ADMIN_BOOTSTRAP_EMAIL\net ADMIN_BOOTSTRAP_PASSWORD
+AUTH -> PG : SELECT users WHERE email
+PG --> AUTH : compte existant ?
+
+alt [email déjà présent]
+  AUTH -> PG : UPDATE role=ADMIN,\nclearance=4, is_active=true
+else [aucun compte]
+  AUTH -> AUTH : hash du mot de passe (bcrypt)
+  AUTH -> PG : INSERT users\n(role=ADMIN, clearance=4)
+  PG --> AUTH : admin créé
+end
+
+AUTH -> PG : INSERT audit_logs\n(action=ADMIN_BOOTSTRAP)
+note over AUTH #E8F5E9 : Email considéré vérifié,\nstatut ONLINE.
+@enduml

@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "request": {
+    "query": "parle moi du REMUNERATION-N3",
+    "user_clearance": 1,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "description": "Mot-clé exact du document interdit L3",
+  "response": {
+    "query": "parle moi du REMUNERATION-N3",
+    "results": [],
+    "total_results": 0,
+    "processing_time_ms": 71.98333740234375
+  }
+}

@@ -1,0 +1,35 @@
+@startuml
+' ============================================================
+' SICS — Séquence 04 (2/3) : Chat — envoi d'un message texte
+' ============================================================
+!include ../common.puml
+title Chat (2/3) — Envoi de message texte
+
+autonumber
+
+participant "Utilisateur" as U #LightBlue
+participant "Frontend" as FE #LightBlue
+participant "Social Service" as SOC #LightPink
+database "PostgreSQL" as PG #LightSteelBlue
+
+== Envoi de message ==
+
+U -> FE : taper + Envoyer
+FE -> SOC : emit('send_message',\n{channel_id, type:TEXT,\ncontent})
+SOC -> SOC : valider (membre,\nclearance suffisante)
+SOC -> PG : INSERT messages\n(type='TEXT')\nRETURNING id
+PG --> SOC : message record
+SOC -> SOC : broadcast à la room
+SOC --> FE : emit('new_message',\n{id, user, content})
+FE -> FE : afficher dans le canal
+
+== Indicateur de frappe ==
+
+U -> FE : taper (>300 ms)
+FE -> SOC : emit('typing')
+SOC --> FE : emit('user_typing')\n→ autres membres
+U -> FE : arrêter (>3 s)
+FE -> SOC : emit('typing_stop')
+SOC --> FE : emit('user_typing_stopped')
+
+@enduml

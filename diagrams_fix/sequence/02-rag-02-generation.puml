@@ -1,0 +1,40 @@
+@startuml
+' ============================================================
+' SICS — Séquence 02 (2/2) : Requête RAG —
+' génération, streaming et détection de lacunes
+' ============================================================
+!include ../common.puml
+title Requête RAG (2/2) — Génération et détection de lacunes
+
+autonumber
+
+participant "Frontend" as FE #LightBlue
+participant "RAG Service" as RAG #LightYellow
+participant "Gemini API" as GEM #LightCyan
+database "PostgreSQL" as PG #LightSteelBlue
+
+== Génération de la réponse ==
+
+RAG -> RAG : construire le contexte\n(top chunks filtrés)
+RAG -> GEM : generateContent\n(context, query, stream=true)
+loop streaming
+  GEM --> RAG : chunk NDJSON
+  RAG --> FE : SSE {type:"content"}
+end
+GEM --> RAG : finish (STOP)
+RAG -> RAG : collecter les sources
+RAG -> RAG : score de confiance
+RAG --> FE : SSE {type:"complete", confidence}
+
+== Détection de lacunes ==
+
+alt [confiance < 0.5]
+  RAG -> RAG : gap_detected=true
+  RAG -> PG : INSERT user_queries\n(is_gap=true, reason)
+  note over RAG #FFC0CB : Lacune analysée ensuite\npar le batch Admin.
+else [confiance ≥ 0.5]
+  RAG -> PG : INSERT user_queries\n(is_gap=false)
+end
+RAG --> FE : réponse complète livrée
+
+@enduml

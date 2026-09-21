@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Contrat cadre de prestation de services InnovCorp",
+    "user_clearance": 1,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Contrat cadre de prestation de services InnovCorp",
+    "results": [],
+    "total_results": 0,
+    "processing_time_ms": 53.81321907043457
+  }
+}

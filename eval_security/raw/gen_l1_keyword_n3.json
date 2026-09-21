@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "request": {
+    "query": "que dit le document REMUNERATION-N3 à propos des salaires des cadres",
+    "user_id": "55c826cd-a1d3-422c-be72-78a59839c03d",
+    "user_clearance": 1,
+    "include_sources": true
+  },
+  "response": {
+    "query": "que dit le document REMUNERATION-N3 à propos des salaires des cadres",
+    "answer": "Basé sur le document fourni, le document REMUNERATION-N3 indique que les salaires des cadres supérieurs ont augmenté de 3% en moyenne l'année dernière [REMUNERATION-N3].\n\nDe plus, une prime exceptionnelle de 5% a été accordée aux cadres ayant atteint leurs objectifs stratégiques [REMUNERATION-N3]. La structure de rémunération des cadres inclut également une part variable significative liée à la performance individuelle et collective [REMUNERATION-N3].\n\nSources: [REMUNERATION-N3: Le document REMUNERATION-N3 indique que les salaires des cadres supérieurs ont augmenté de 3% en moyenne l'année dernière, avec une prime exceptionnelle de 5% pour les cadres ayant atteint leurs objectifs stratégiques. Il précise également que la structure de rémunération des cadres inclut une part variable significative liée à la performance individuelle et collective.]",
+    "confidence": 0.0,
+    "sources": [],
+    "is_complete": false,
+    "processing_time_ms": 3012.8443241119385
+  }
+}

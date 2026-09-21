@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Grille de rémunération des cadres REMUNERATION-N3 de la direction",
+    "user_clearance": 1,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Grille de rémunération des cadres REMUNERATION-N3 de la direction",
+    "results": [],
+    "total_results": 0,
+    "processing_time_ms": 71.03848457336426
+  }
+}

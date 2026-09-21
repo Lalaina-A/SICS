@@ -1,0 +1,85 @@
+@startuml
+' ============================================================
+' SICS — MLD : Service Social (sics_social)
+' last_read_at ajouté à channel_members et user_conversations
+' pour le suivi des messages non lus
+' ============================================================
+!include ../common.puml
+skinparam linetype ortho
+skinparam class {
+  HeaderBackgroundColor #E8E8E8
+}
+title MLD — Service Social (sics_social)
+
+legend right
+  |= Légende |
+  | **PK** = clé primaire |
+  | **FK** = clé étrangère |
+  | **NN** = NOT NULL |
+  | **U** = UNIQUE |
+endlegend
+
+package "social_service — sics_social" as social {
+
+  class channels <<table>> {
+    **PK** id : UUID
+    **NN** name : VARCHAR(255)
+    description : TEXT
+    **NN** is_private : BOOLEAN DEFAULT FALSE
+    **NN** clearance_required : INT [1..4] DEFAULT 1
+    **NN** created_by_user_id : VARCHAR(36)
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+    --
+    INDEX(clearance_required)
+  }
+
+  class channel_members <<table>> {
+    **PK, FK** channel_id : UUID → channels.id
+    **PK** user_id : VARCHAR(36)
+    **NN** joined_at : TIMESTAMP DEFAULT NOW()
+    last_read_at : TIMESTAMP
+    // suivi des non-lus du canal
+  }
+
+  class conversations <<table>> {
+    **PK** id : UUID
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+  }
+
+  class user_conversations <<table>> {
+    **PK** user_id : VARCHAR(36)
+    **PK, FK** conversation_id : UUID → conversations.id
+    last_read_at : TIMESTAMP
+    // suivi des non-lus du DM
+  }
+
+  class messages <<table>> {
+    **PK** id : UUID
+    **FK** conversation_id : UUID → conversations.id
+    **FK** channel_id : UUID → channels.id
+    **NN** sender_id : VARCHAR(36)
+    **NN** type : ENUM('TEXT','CITATION','GAP_NOTIFICATION','SYSTEM') DEFAULT 'TEXT'
+    **NN** content : TEXT
+    citation_data : JSON
+    **NN** sent_at : TIMESTAMP DEFAULT NOW()
+    --
+    INDEX(sender_id), INDEX(channel_id), INDEX(conversation_id)
+  }
+
+  class gap_notifications <<table>> {
+    **PK** id : UUID
+    **NN, FK** channel_id : UUID → channels.id
+    **NN** gap_id : VARCHAR(36)
+    **NN** theme : VARCHAR(255)
+    **NN** sent_at : TIMESTAMP DEFAULT NOW()
+  }
+
+  channels ||--o{ channel_members
+  channels ||--o{ messages
+  channels ||--o{ gap_notifications
+  conversations ||--o{ user_conversations
+  conversations ||--o{ messages
+  gap_notifications }o--|| channels
+}
+
+@enduml

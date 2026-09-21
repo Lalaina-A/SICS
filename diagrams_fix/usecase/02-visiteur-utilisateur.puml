@@ -1,0 +1,56 @@
+@startuml
+' ============================================================
+' SICS — Cas d'utilisation : Visiteur & Utilisateur (compact)
+' ============================================================
+!include ../common.puml
+left to right direction
+
+title Cas d'utilisation — Visiteur & Utilisateur
+
+together {
+  actor "Visiteur" as V
+  usecase "Se connecter" as UC_LOGIN
+}
+
+together {
+  actor "Utilisateur" as U
+  usecase "Question RAG" as UC_RAG
+  usecase "Historique" as UC_HISTORY
+  usecase "Upload document" as UC_UPLOAD
+  usecase "Consulter documents" as UC_VIEW_DOCS
+  usecase "Profil" as UC_PROFILE
+  usecase "Activer 2FA" as UC_2FA
+  usecase "Chat privé" as UC_CHAT
+  usecase "Créer / rejoindre canal" as UC_CHANNEL
+  usecase "Partager citation" as UC_CITE
+  usecase "Feedback" as UC_FEEDBACK
+  usecase "Annuaire" as UC_DIR
+}
+
+V <|-- U : <<hérite>>
+
+V --> UC_LOGIN
+
+U --> UC_RAG
+U --> UC_HISTORY
+U --> UC_UPLOAD
+U --> UC_VIEW_DOCS
+U --> UC_PROFILE
+U --> UC_2FA
+U --> UC_CHAT
+U --> UC_CHANNEL
+U --> UC_CITE
+U --> UC_FEEDBACK
+U --> UC_DIR
+
+' ── Cas internes (include / extend) ─────────────────────────
+usecase "Authentifier" as UC_AUTH
+usecase "Filtrer par niveau" as UC_FILTER
+usecase "Classifier" as UC_CLASSIFY
+
+UC_RAG --> UC_AUTH : <<include>>
+UC_RAG --> UC_FILTER : <<include>>
+UC_UPLOAD --> UC_CLASSIFY : <<include>>
+UC_CITE ..> UC_RAG : <<extend>>
+
+@enduml

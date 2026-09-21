@@ -1,0 +1,24 @@
+{
+  "status": 200,
+  "request": {
+    "query": "Politique interne de télétravail TELETRAVAIL-N2 de l'entreprise",
+    "user_clearance": 2,
+    "limit": 10,
+    "min_similarity": 0.0
+  },
+  "response": {
+    "query": "Politique interne de télétravail TELETRAVAIL-N2 de l'entreprise",
+    "results": [
+      {
+        "chunk_id": "b7f7b648-85d3-4167-a464-d2301028d913",
+        "document_id": "16619a6d-a6d5-4aa2-9c70-0a296c99004f",
+        "filename": "doc_niveau2.txt",
+        "content": "Politique interne de télétravail SICS - MOT-CLE TELETRAVAIL-N2 Ce document décrit la politique de télétravail applicable aux salariés de l'entreprise. Le télétravail est autorisé deux jours par semaine pour les salariés occupant un poste télétravaillable. Le salarié souhaitant bénéficier du télétravail doit adresser une demande à son responsable hiérarchique. La demande est examinée sous dix jours ouvrés et sa réponse est motivée par écrit. L'entreprise fournit un ordinateur portable professionnel pour faciliter le travail à distance. Le salarié en télétravail doit rester joignable aux horaires habituels de son service. Les frais de connexion internet sont remboursés dans la limite de trente euros par mois. Ce document interne est classé au niveau de diffusion RESTREINT (clearance 2).",
+        "similarity_score": 0.73356605,
+        "chunk_index": 0
+      }
+    ],
+    "total_results": 1,
+    "processing_time_ms": 72.40962982177734
+  }
+}

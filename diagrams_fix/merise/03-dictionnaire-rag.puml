@@ -1,0 +1,83 @@
+@startuml
+' ============================================================
+' SICS — Dictionnaire de données : Service RAG
+' ============================================================
+!include ../common.puml
+skinparam linetype ortho
+skinparam class {
+  HeaderBackgroundColor #E8E8E8
+}
+title Dictionnaire de Données — Service RAG
+
+legend bottom
+  |= Légende |
+  | PK = Clé primaire | FK = Clé étrangère |
+  | NN = NOT NULL | DF = Valeur par défaut |
+endlegend
+
+package "Service RAG — sics_rag" as rag {
+
+  class "DOCUMENT (documents)" as DOC {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | VARCHAR(36) | Identifiant UUID | PK, NN |
+    | filename | VARCHAR(255) | Nom du fichier | NN |
+    | uploaded_by_id | VARCHAR(36) | Téléverseur | NN |
+    | uploaded_by_clearance | INT | Niveau du téléverseur | NN |
+    | content_type | VARCHAR(100) | Type MIME | NN |
+    | file_size | INT | Taille en octets | NN |
+    | clearance_level | INT | Niveau requis (1-4) | NN, DF=1 |
+    | status | VARCHAR(20) | processing/completed/failed | NN, DF='processing' |
+    | error_message | TEXT | Message d'erreur | nullable |
+    | progress_current | INT | Étape courante | NN, DF=0 |
+    | progress_total | INT | Nombre d'étapes | NN, DF=0 |
+    | processing_phase | VARCHAR(50) | Phase en cours | nullable |
+    | source_url | VARCHAR(2048) | URL source | nullable |
+    | metadata | JSON | Métadonnées extraites | nullable |
+    | created_at | TIMESTAMP | Date de téléversement | NN, DF=NOW() |
+    | updated_at | TIMESTAMP | Dernière mise à jour | NN |
+  }
+
+  class "FRAGMENT_DOCUMENT (document_chunks)" as DC {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | VARCHAR(36) | Identifiant UUID | PK, NN |
+    | document_id | VARCHAR(36) | Document parent | NN, FK→documents.id |
+    | content | TEXT | Texte du fragment | NN |
+    | chunk_index | INT | Position dans le document | NN |
+    | embedding | JSON | Vecteur 384 dimensions | nullable |
+    | embedding_model | VARCHAR(255) | Modèle utilisé | nullable |
+    | char_count | INT | Nombre de caractères | NN |
+    | token_count | INT | Nombre de jetons | nullable |
+    | created_at | TIMESTAMP | Date de création | NN, DF=NOW() |
+    | updated_at | TIMESTAMP | Dernière mise à jour | NN |
+  }
+
+  class "REQUETE_UTILISATEUR (user_queries)" as QU {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | VARCHAR(36) | Identifiant UUID | PK, NN |
+    | user_id | VARCHAR(36) | Auteur de la question | NN |
+    | user_clearance | INT | Niveau au moment de la requête | NN |
+    | query_text | TEXT | Texte de la question | NN |
+    | answer | TEXT | Réponse générée | nullable |
+    | confidence_score | FLOAT | Score de confiance (0-1) | nullable |
+    | found_in_documents | BOOLEAN | Documents trouvés | NN, DF=FALSE |
+    | is_gap | BOOLEAN | Lacune détectée | NN, DF=FALSE |
+    | gap_reason | VARCHAR(255) | Raison de la lacune | nullable |
+    | used_chunk_ids | JSON | Fragments utilisés | nullable |
+    | created_at | TIMESTAMP | Horodatage | NN, DF=NOW() |
+  }
+
+  class "SESSION_RAG (rag_sessions)" as SR {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | VARCHAR(36) | Identifiant UUID | PK, NN |
+    | user_id | VARCHAR(36) | Propriétaire | NN |
+    | user_clearance | INT | Niveau de diffusion | NN |
+    | context_documents | JSON | IDs des documents | nullable |
+    | conversation_history | JSON | Paires Q-R | nullable |
+    | is_active | BOOLEAN | Session active | NN, DF=TRUE |
+    | created_at | TIMESTAMP | Date de création | NN, DF=NOW() |
+    | updated_at | TIMESTAMP | Dernière mise à jour | NN |
+    | expires_at | TIMESTAMP | Date d'expiration | nullable |
+  }
+}
+
+@enduml

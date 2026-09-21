@@ -1,0 +1,33 @@
+@startuml
+' ============================================================
+' SICS — Séquence 01 (3/4) : Connexion avec 2FA
+' ============================================================
+!include ../common.puml
+title Connexion avec 2FA — Auth Service
+
+autonumber
+
+participant "Frontend" as FE #LightBlue
+participant "Auth Service" as AUTH #LightGreen
+database "PostgreSQL" as PG #LightSteelBlue
+
+== Connexion (2FA activée) ==
+
+FE -> AUTH : POST /auth/login\n(email, password)
+AUTH -> PG : SELECT users WHERE email
+PG --> AUTH : user record
+AUTH -> AUTH : bcrypt.compare(password)
+group 2FA — étape 1
+  AUTH -> AUTH : générer un temp token
+  AUTH --> FE : 200 — {requiresTwoFactor, tempToken}
+  FE -> FE : formulaire TOTP affiché
+end
+group 2FA — étape 2
+  FE -> AUTH : POST /auth/verify-2fa\n{tempToken, totpCode}
+  AUTH -> AUTH : vérifier le TOTP (speakeasy)
+  AUTH -> AUTH : valider le temp token
+end
+AUTH -> PG : INSERT refresh_tokens
+AUTH -> PG : INSERT audit_logs\n(action=LOGIN, 2FA=ok)
+AUTH --> FE : 200 OK\n{accessToken, refreshToken, user}
+@enduml

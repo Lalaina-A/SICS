@@ -1,0 +1,44 @@
+@startuml
+' ============================================================
+' SICS — Dictionnaire de données : Service Social (2/2)
+' Messagerie privée & messages
+' last_read_at ajouté à PARTICIPANT_CONVERSATION (non-lus)
+' ============================================================
+!include ../common.puml
+title Dictionnaire de Données — Service Social (2/2)
+
+legend bottom
+  |= Légende |
+  | PK = Clé primaire | FK = Clé étrangère |
+  | NN = NOT NULL | DF = Valeur par défaut |
+endlegend
+
+package "Service Social — sics_social" as social {
+
+  class "CONVERSATION (conversations)" as CONV {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | UUID | Identifiant | PK, NN |
+    | created_at | TIMESTAMP | Création | NN, DF=NOW() |
+  }
+
+  class "PARTICIPANT_CONVERSATION (user_conversations)" as UC {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | user_id | VARCHAR(36) | Participant | PK, NN |
+    | conversation_id | UUID | Conversation | PK, NN, FK→conversations.id |
+    | last_read_at | TIMESTAMP | Dernière lecture (non-lus) | nullable |
+  }
+
+  class "MESSAGE (messages)" as MSG {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | UUID | Identifiant | PK, NN |
+    | conversation_id | UUID | Conversation (NULL si canal) | FK→conversations.id |
+    | channel_id | UUID | Canal (NULL si DM) | FK→channels.id |
+    | sender_id | VARCHAR(36) | Expéditeur | NN |
+    | type | ENUM | TEXT/CITATION/GAP_NOTIF/SYSTEM | NN, DF=TEXT |
+    | content | TEXT | Contenu du message | NN |
+    | citation_data | JSON | Données citation | nullable |
+    | sent_at | TIMESTAMP | Envoi | NN, DF=NOW() |
+  }
+}
+
+@enduml

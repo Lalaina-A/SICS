@@ -1,0 +1,29 @@
+@startuml
+' ============================================================
+' SICS — Séquence 05 (1/3) : Lacunes — détection en temps réel
+' ============================================================
+!include ../common.puml
+title Détection de Lacunes (1/3) — Temps réel
+
+autonumber
+
+participant "RAG Service" as RAG #LightYellow
+database "PostgreSQL" as PG #LightSteelBlue
+
+== Une requête est marquée comme lacune ==
+
+RAG -> PG : INSERT user_queries\n{is_gap=true, reason}
+RAG -> RAG : surveiller :\nrequêtes avec is_gap=true\net confiance < 0.5
+
+== Seuil de notification (temps réel) ==
+
+loop chaque nouvelle lacune
+  RAG -> PG : SELECT COUNT(*)\nWHERE is_gap=true\net date > maintenant - 1h
+  PG --> RAG : nb_lacunes
+  alt [nb_lacunes ≥ 10]
+    RAG -> PG : INSERT notifications\n(type='LACUNES_TEMPS_REEL',\npayload)
+    note over RAG #FFC0CB : Envoi d'un rappel immédiat\naux admin (in-app + email).
+  end
+end
+
+@enduml

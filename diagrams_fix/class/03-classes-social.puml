@@ -1,0 +1,93 @@
+@startuml
+' ============================================================
+' SICS — Diagramme de classes : Service Social
+' Ajoute last_read_at (suivi des non-lus) sur ChannelMember
+' et UserConversation
+' ============================================================
+!include ../common.puml
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #F8F8F8
+
+title Classes — Service Social
+
+enum "MessageType" as MessageType {
+  TEXT
+  CITATION
+  GAP_NOTIFICATION
+  SYSTEM
+}
+
+package "Social Service" as social {
+
+  class Channel {
+    --
+    + id : String <<UUID>>
+    + name : String
+    + description : String?
+    + is_private : Boolean
+    + clearance_required : Int = 1
+    + created_by_user_id : String
+    + createdAt : DateTime
+  }
+
+  class ChannelMember {
+    --
+    + channelId : String <<composite PK, FK>>
+    + userId : String <<composite PK>>
+    + joinedAt : DateTime
+    + **lastReadAt : DateTime?** <<suivi non-lus>>
+  }
+
+  class Conversation {
+    --
+    + id : String <<UUID>>
+    + createdAt : DateTime
+  }
+
+  class UserConversation {
+    --
+    + userId : String <<composite PK>>
+    + conversationId : String <<composite PK, FK>>
+    + **lastReadAt : DateTime?** <<suivi non-lus>>
+  }
+
+  class Message {
+    --
+    + id : String <<UUID>>
+    + conversationId : String? <<FK>>
+    + channelId : String? <<FK>>
+    + senderId : String
+    + type : MessageType
+    + content : String
+    + citation_data : Json?
+    + sent_at : DateTime
+  }
+
+  class GapNotification {
+    --
+    + id : String <<UUID>>
+    + channelId : String <<FK>>
+    + gap_id : String
+    + theme : String
+    + sent_at : DateTime
+  }
+
+}
+
+Channel ||--o{ ChannelMember : "a des membres"
+Channel ||--o{ Message : "contient"
+Channel ||--o{ GapNotification : "notifie"
+Conversation ||--o{ UserConversation : "implique"
+Conversation ||--o{ Message : "contient"
+Message ..> User : "senderId"
+ChannelMember ..> User : "userId"
+UserConversation ..> User : "userId"
+
+legend right
+  |= Élément |= Description |
+  | **User** | Entité du Service Auth (référence logique via userId) |
+  | **lastReadAt** | Marqueur de lecture → calcul des messages non lus |
+  | Pointillés | Lien sémantique, pas de FK directe |
+endlegend
+
+@enduml

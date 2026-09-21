@@ -165,7 +165,7 @@ services:
       GOOGLE_API_KEY: ${GEMINI_API_KEY:-}
       EMBEDDING_MODEL: all-MiniLM-L6-v2
       GAP_CONFIDENCE_THRESHOLD: 0.7
-      MIN_CONTEXT_SIMILARITY: "0.35"
+      MIN_CONTEXT_SIMILARITY: "0.5"
       CHUNK_SIZE: "1024"
       JWT_SECRET: ${JWT_SECRET:-your-shared-jwt-secret-min-32-chars}
       PORT: 8001

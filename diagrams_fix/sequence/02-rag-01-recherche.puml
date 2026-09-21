@@ -1,0 +1,36 @@
+@startuml
+' ============================================================
+' SICS — Séquence 02 (1/2) : Requête RAG — recherche hybride
+' ============================================================
+!include ../common.puml
+title Requête RAG (1/2) — Recherche hybride et filtrage
+
+autonumber
+
+participant "Frontend" as FE #LightBlue
+participant "RAG Service" as RAG #LightYellow
+participant "Qdrant" as QD #Plum
+database "PostgreSQL" as PG #LightSteelBlue
+
+== Réception et embedding ==
+
+FE -> RAG : POST /rag/query\n{query, user_clearance}
+RAG -> RAG : extraire user_id +\nclearance du JWT
+RAG -> RAG : SentenceTransformer.encode\n→ vecteur 384 dim
+
+== Recherche hybride ==
+
+par Recherche vectorielle
+  RAG -> QD : search(top_K=20, cosine)
+  QD --> RAG : vector_results
+else Recherche BM25 (sparse)
+  RAG -> PG : SELECT document_chunks\n(tsvector @@ tsquery)
+  PG --> RAG : bm25_results
+end
+
+== Fusion et filtrage ==
+
+RAG -> RAG : RRF : Σ 1/(k + rank_i), k=60
+RAG -> RAG : filtre clearance ≤ user\n(contrôle RLAC)
+
+@enduml

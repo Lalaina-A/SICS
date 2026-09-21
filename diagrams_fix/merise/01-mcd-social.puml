@@ -1,0 +1,72 @@
+@startuml
+' ============================================================
+' SICS — MCD : Service Social
+' MembreCanal.last_read_at et ParticipantConversation.last_read_at
+' ajoutés pour le suivi des messages non lus
+' ============================================================
+!include ../common.puml
+skinparam linetype ortho
+title MCD — Service Social
+
+package "Service Social" as social {
+
+  class Canal <<entity>> {
+    **id** : UUID
+    nom : VARCHAR(255)
+    description : TEXT
+    prive : BOOLEAN
+    clearance_requis : INT (1-4)
+    cree_par_id : VARCHAR(36)
+    cree_le : TIMESTAMP
+  }
+
+  class MembreCanal <<entity>> {
+    **id_canal** : UUID (FK)
+    **id_utilisateur** : VARCHAR(36)
+    rejoint_le : TIMESTAMP
+    dernier_lecture_le : TIMESTAMP
+    // suivi des non-lus
+  }
+
+  class Conversation <<entity>> {
+    **id** : UUID
+    cree_le : TIMESTAMP
+  }
+
+  class ParticipantConversation <<entity>> {
+    **id_utilisateur** : VARCHAR(36)
+    **id_conversation** : UUID (FK)
+    dernier_lecture_le : TIMESTAMP
+    // suivi des non-lus
+  }
+
+  class Message <<entity>> {
+    **id** : UUID
+    id_conversation : UUID (FK)
+    id_canal : UUID (FK)
+    id_expediteur : VARCHAR(36)
+    type : ENUM(TEXT, CITATION, GAP_NOTIFICATION, SYSTEM)
+    contenu : TEXT
+    donnees_citation : JSON
+    envoye_le : TIMESTAMP
+  }
+
+  class NotificationLacune <<entity>> {
+    **id** : UUID
+    id_canal : UUID (FK)
+    id_lacune : VARCHAR(36)
+    theme : VARCHAR(255)
+    envoye_le : TIMESTAMP
+  }
+
+  Canal ||--o{ MembreCanal : "compte N membres"
+  Canal ||--o{ Message : "contient N"
+  Canal ||--o{ NotificationLacune : "reçoit N"
+  Conversation ||--o{ ParticipantConversation : "implique N"
+  Conversation ||--o{ Message : "contient N"
+  Message }o--o| Canal : "envoyé dans 0..1"
+  Message }o--o| Conversation : "envoyé dans 0..1"
+  NotificationLacune }o--|| Canal : "notifie 1"
+}
+
+@enduml

@@ -1,0 +1,71 @@
+@startuml
+' ============================================================
+' SICS — MCD : Service Admin
+' ============================================================
+!include ../common.puml
+skinparam linetype ortho
+title MCD — Service Admin
+
+package "Service Admin" as admin {
+
+  class JournalAuditCentralise <<entity>> {
+    **id** : UUID
+    id_utilisateur : VARCHAR(36)
+    action : VARCHAR(100)
+    type_ressource : VARCHAR(100)
+    id_ressource : VARCHAR(36)
+    modifications : JSON
+    raison : TEXT
+    adresse_ip : VARCHAR(45)
+    agent_utilisateur : VARCHAR(500)
+    cree_le : TIMESTAMP
+  }
+
+  class AnalyseLacune <<entity>> {
+    **id** : UUID
+    date_analyse : TIMESTAMP
+    date_debut : TIMESTAMP
+    date_fin : TIMESTAMP
+    nb_requetes_total : INT
+    nb_requetes_lacune : INT
+    pourcentage_lacune : FLOAT
+    top_lacunes : JSON
+    par_niveau_diffusion : JSON
+    cree_le : TIMESTAMP
+  }
+
+  class SnapshotAnalytique <<entity>> {
+    **id** : UUID
+    periode : VARCHAR(20)
+    debut_periode : TIMESTAMP
+    fin_periode : TIMESTAMP
+    nb_utilisateurs_total : INT
+    nb_utilisateurs_actifs : INT
+    nb_requetes : INT
+    nb_documents : INT
+    confiance_moyenne : FLOAT
+    temps_reponse_moyen_ms : FLOAT
+    taux_reussite_recherche : FLOAT
+    metriques_par_clearance : JSON
+    top_requetes : JSON
+    cree_le : TIMESTAMP
+  }
+
+  class SanteSysteme <<entity>> {
+    **id** : UUID
+    service_auth_ok : BOOLEAN
+    service_rag_ok : BOOLEAN
+    service_social_ok : BOOLEAN
+    base_donnees_ok : BOOLEAN
+    connexions_bdd : INT
+    taux_cache_hit : FLOAT
+    taux_erreur : FLOAT
+    utilisation_cpu : FLOAT
+    utilisation_memoire : FLOAT
+    utilisation_disque : FLOAT
+    verifie_le : TIMESTAMP
+  }
+
+}
+
+@enduml

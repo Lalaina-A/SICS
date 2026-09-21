@@ -1,0 +1,87 @@
+@startuml
+' ============================================================
+' SICS — Diagramme de classes : Service RAG
+' ============================================================
+!include ../common.puml
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #F8F8F8
+
+title Classes — Service RAG
+
+package "RAG Service" as rag {
+
+  class Document {
+    --
+    + id : String(36) <<PK>>
+    + filename : String(255)
+    + uploaded_by_id : String(36)
+    + uploaded_by_clearance : Integer
+    + content_type : String(100)
+    + file_size : Integer
+    + clearance_level : Integer
+    + status : String
+    + error_message : Text?
+    + progress_current : Integer
+    + progress_total : Integer
+    + processing_phase : String?
+    + source_url : String(2048)?
+    + metadata_ : JSON?
+    + created_at : DateTime
+    + updated_at : DateTime
+  }
+
+  class DocumentChunk {
+    --
+    + id : String(36) <<PK>>
+    + document_id : String(36) <<FK, CASCADE>>
+    + content : Text
+    + chunk_index : Integer
+    + embedding : JSON?
+    + embedding_model : String(255)?
+    + char_count : Integer
+    + token_count : Integer?
+    + created_at : DateTime
+    + updated_at : DateTime
+  }
+
+  class UserQuery {
+    --
+    + id : String(36) <<PK>>
+    + user_id : String(36)
+    + user_clearance : Integer
+    + query_text : Text
+    + answer : Text?
+    + confidence_score : Float?
+    + found_in_documents : Boolean
+    + is_gap : Boolean
+    + gap_reason : String(255)?
+    + used_chunk_ids : JSON?
+    + created_at : DateTime
+  }
+
+  class RAGSession {
+    --
+    + id : String(36) <<PK>>
+    + user_id : String(36)
+    + user_clearance : Integer
+    + context_documents : JSON?
+    + conversation_history : JSON?
+    + is_active : Boolean
+    + created_at : DateTime
+    + updated_at : DateTime
+    + expires_at : DateTime?
+  }
+
+}
+
+Document ||--o{ DocumentChunk : "découpe en"
+Document ..> User : "uploaded_by_id"
+
+legend right
+  |= Élément |= Description |
+  | **User** | Entité du Service Auth (référence logique via user_id) |
+  | **clearance_level** | Filtrage RLAC entre services |
+  | Pointillés | Lien sémantique, pas de FK directe |
+endlegend
+
+@enduml

@@ -36,7 +36,7 @@ interface EmployeeProfileInput {
 }
 
 const SALT_ROUNDS = 10;
-const JWT_ACCESS_EXPIRES_IN = '7d';
+const JWT_ACCESS_EXPIRES_IN = '15m';
 const JWT_REFRESH_EXPIRES_IN = '7d';
 const JWT_SECRET = process.env.JWT_SECRET as string;
 const REFRESH_TOKEN_EXPIRY = 7 * 24 * 60 * 60;

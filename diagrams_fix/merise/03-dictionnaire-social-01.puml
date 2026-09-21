@@ -1,0 +1,47 @@
+@startuml
+' ============================================================
+' SICS — Dictionnaire de données : Service Social (1/2)
+' Canaux & notifications
+' last_read_at ajouté à MEMBRE_CANAL (non-lus)
+' ============================================================
+!include ../common.puml
+title Dictionnaire de Données — Service Social (1/2)
+
+legend bottom
+  |= Légende |
+  | PK = Clé primaire | FK = Clé étrangère |
+  | NN = NOT NULL | DF = Valeur par défaut |
+endlegend
+
+package "Service Social — sics_social" as social {
+
+  class "CANAL (channels)" as CH {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | UUID | Identifiant | PK, NN |
+    | name | VARCHAR(255) | Nom du canal | NN |
+    | description | TEXT | Description | nullable |
+    | is_private | BOOLEAN | Privé / public | NN, DF=FALSE |
+    | clearance_required | INT | Niveau min. requis | NN, DF=1 |
+    | created_by_user_id | VARCHAR(36) | Créateur | NN |
+    | created_at | TIMESTAMP | Création | NN, DF=NOW() |
+  }
+
+  class "MEMBRE_CANAL (channel_members)" as CM {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | channel_id | UUID | Canal concerné | PK, NN, FK→channels.id |
+    | user_id | VARCHAR(36) | Membre | PK, NN |
+    | joined_at | TIMESTAMP | Adhésion | NN, DF=NOW() |
+    | last_read_at | TIMESTAMP | Dernière lecture (non-lus) | nullable |
+  }
+
+  class "NOTIFICATION_LACUNE (gap_notifications)" as GN {
+    |= Attribut |= Type |= Description |= Contraintes |
+    | id | UUID | Identifiant | PK, NN |
+    | channel_id | UUID | Canal notifié | NN, FK→channels.id |
+    | gap_id | VARCHAR(36) | Référence lacune | NN |
+    | theme | VARCHAR(255) | Thème lacune | NN |
+    | sent_at | TIMESTAMP | Envoi | NN, DF=NOW() |
+  }
+}
+
+@enduml

@@ -1,0 +1,71 @@
+@startuml
+' ============================================================
+' SICS — MLD : Service Auth (2/2) — Sécurité & sessions
+' ============================================================
+!include ../common.puml
+skinparam class {
+  HeaderBackgroundColor #E8E8E8
+}
+title MLD — Service Auth (2/2) — Sécurité & sessions
+
+legend right
+  |= Légende |
+  | **PK** = clé primaire |
+  | **FK** = clé étrangère |
+  | **NN** = NOT NULL |
+  | **U** = UNIQUE |
+endlegend
+
+package "auth_service — sics_auth" as auth {
+
+  class users <<table>> {
+    **PK** id : UUID
+    **NN** role : ENUM('USER','MANAGER','ADMIN')
+    **NN** is_active : BOOLEAN
+    note "champs complets → fig. MLD 1/2"
+  }
+
+  class refresh_tokens <<table>> {
+    **PK** id : UUID
+    **NN, FK** user_id : UUID → users.id
+    **U, NN** token_hash : VARCHAR(512)
+    **NN** is_revoked : BOOLEAN DEFAULT FALSE
+    **NN** expires_at : TIMESTAMP
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+  }
+
+  class email_verifications <<table>> {
+    **PK** id : UUID
+    **NN, FK** user_id : UUID → users.id
+    **U, NN** token : VARCHAR(512)
+    **NN** expires_at : TIMESTAMP
+    **NN** created_at : TIMESTAMP DEFAULT NOW()
+    note "jeton de réinitialisation\ndu mot de passe"
+  }
+
+  class login_attempts <<table>> {
+    **PK** id : UUID
+    **NN, FK** user_id : UUID → users.id
+    **NN** success : BOOLEAN
+    ip_addr : VARCHAR(45)
+    user_agent : VARCHAR(500)
+    **NN** timestamp : TIMESTAMP DEFAULT NOW()
+  }
+
+  class audit_logs_auth <<table>> {
+    **PK** id : UUID
+    **FK** user_id : UUID → users.id
+    **NN** action : VARCHAR(100)
+    ip_addr : VARCHAR(45)
+    **NN** status : VARCHAR(20)
+    reason : VARCHAR(500)
+    **NN** timestamp : TIMESTAMP DEFAULT NOW()
+  }
+
+  users ||--o{ refresh_tokens
+  users ||--o{ email_verifications : "reset MDP"
+  users ||--o{ login_attempts
+  users ||--o{ audit_logs_auth
+}
+
+@enduml
